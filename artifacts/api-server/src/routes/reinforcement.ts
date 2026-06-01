@@ -16,6 +16,7 @@ const router: IRouter = Router();
 function formatBar(bar: typeof reinforcementTable.$inferSelect) {
   return {
     ...bar,
+    isAuto: undefined,
     createdAt: undefined,
     updatedAt: undefined,
   };
@@ -49,7 +50,7 @@ router.post("/elements/:elementId/reinforcement", async (req, res): Promise<void
   const calcs = calcBar(parsed.data);
   const [bar] = await db
     .insert(reinforcementTable)
-    .values({ ...parsed.data, elementId: params.data.elementId, ...calcs })
+    .values({ ...parsed.data, elementId: params.data.elementId, isAuto: false, ...calcs })
     .returning();
   res.status(201).json(formatBar(bar));
 });

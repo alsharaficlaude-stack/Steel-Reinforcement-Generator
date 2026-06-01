@@ -72,6 +72,12 @@ const ringBarColor = "#3b82f6";
 const mainBarColor = "#f97316";
 const barSz = 0.006;
 
+// Parse a cage index from a bar's zone label (e.g. "CAGE 2 CIRCUMFERENTIAL").
+function cageIndexOf(zone?: string | null): number {
+  const m = /CAGE\s+(\d+)/i.exec(zone ?? "");
+  return m ? Number(m[1]) : 1;
+}
+
 // --- Hollow cylinder (pipes, jacking pipes) — horizontal along X ---
 function PipeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean }) {
   const OD = num(dims, "externalDiameter", 765) * sc;
@@ -84,11 +90,27 @@ function PipeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; 
   const circBars = bars.filter(b => b.barType === "circular" || b.shapeCode === "60");
   const longBars = bars.filter(b => b.barType === "main" || b.shapeCode === "00");
 
-  const ringQty  = Math.min(circBars[0]?.quantity ?? 10, 20);
-  const ringXArr = Array.from({ length: ringQty }, (_, i) =>
-    ringQty === 1 ? 0 : -L / 2 + (L / (ringQty - 1)) * i
-  );
-  const longQty = Math.min(longBars[0]?.quantity ?? 8, 12);
+  // Group reinforcement into discrete cages so double/triple cages each render
+  // at their own radius (derived from the bar's mean diameter, dimensionA).
+  const cages = useMemo(() => {
+    const map = new Map<number, { radius: number; ringQty: number; longQty: number }>();
+    const ensure = (k: number) => {
+      let c = map.get(k);
+      if (!c) { c = { radius: midR, ringQty: 10, longQty: 8 }; map.set(k, c); }
+      return c;
+    };
+    for (const b of circBars) {
+      const c = ensure(cageIndexOf(b.zone));
+      if (b.dimensionA && b.dimensionA > 0) c.radius = (b.dimensionA / 2) * sc;
+      c.ringQty = Math.min(b.quantity ?? 10, 20);
+    }
+    for (const b of longBars) {
+      const c = ensure(cageIndexOf(b.zone));
+      c.longQty = Math.min(b.quantity ?? 8, 12);
+    }
+    const list = Array.from(map.entries()).sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+    return list.length > 0 ? list : [{ radius: midR, ringQty: 10, longQty: 8 }];
+  }, [circBars, longBars, midR, sc]);
 
   return (
     <group>
@@ -110,25 +132,31 @@ function PipeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; 
           </mesh>
         </>
       )}
-      {showR && (
-        <>
-          {ringXArr.map((x, i) => (
-            <mesh key={`r${i}`} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
-              <torusGeometry args={[midR, barSz, 8, 64]} />
-              <meshStandardMaterial color={ringBarColor} />
-            </mesh>
-          ))}
-          {Array.from({ length: longQty }).map((_, i) => {
-            const ang = (i / longQty) * Math.PI * 2;
-            return (
-              <mesh key={`l${i}`} position={[0, midR * Math.sin(ang), midR * Math.cos(ang)]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, L * 0.98, 6]} />
-                <meshStandardMaterial color={mainBarColor} />
+      {showR && cages.map((cage, ci) => {
+        const r = Math.min(Math.max(cage.radius, innerR + barSz * 1.5), outerR - barSz * 1.5);
+        const ringXArr = Array.from({ length: cage.ringQty }, (_, i) =>
+          cage.ringQty === 1 ? 0 : -L / 2 + (L / (cage.ringQty - 1)) * i
+        );
+        return (
+          <group key={`cage${ci}`}>
+            {ringXArr.map((x, i) => (
+              <mesh key={`r${ci}-${i}`} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+                <torusGeometry args={[r, barSz, 8, 64]} />
+                <meshStandardMaterial color={ringBarColor} />
               </mesh>
-            );
-          })}
-        </>
-      )}
+            ))}
+            {Array.from({ length: cage.longQty }).map((_, i) => {
+              const ang = (i / cage.longQty) * Math.PI * 2;
+              return (
+                <mesh key={`l${ci}-${i}`} position={[0, r * Math.sin(ang), r * Math.cos(ang)]} rotation={[0, 0, Math.PI / 2]}>
+                  <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, L * 0.98, 6]} />
+                  <meshStandardMaterial color={mainBarColor} />
+                </mesh>
+              );
+            })}
+          </group>
+        );
+      })}
     </group>
   );
 }

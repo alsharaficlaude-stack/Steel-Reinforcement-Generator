@@ -9,31 +9,4 @@
 /**
  * Flexible dimension set depending on element type
  */
-export interface ElementDimensions {
-  /** @nullable */
-  length?: number | null;
-  /** @nullable */
-  width?: number | null;
-  /** @nullable */
-  height?: number | null;
-  /** @nullable */
-  thickness?: number | null;
-  /** @nullable */
-  internalDiameter?: number | null;
-  /** @nullable */
-  externalDiameter?: number | null;
-  /** @nullable */
-  wallThickness?: number | null;
-  /** @nullable */
-  internalWidth?: number | null;
-  /** @nullable */
-  internalHeight?: number | null;
-  /** @nullable */
-  topSlabThickness?: number | null;
-  /** @nullable */
-  bottomSlabThickness?: number | null;
-  /** @nullable */
-  hasPrestressing?: boolean | null;
-  /** @nullable */
-  jointType?: string | null;
-}
+export interface ElementDimensions { [key: string]: unknown }

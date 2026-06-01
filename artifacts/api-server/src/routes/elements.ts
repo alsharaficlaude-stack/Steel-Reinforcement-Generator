@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { db, elementsTable, projectsTable, reinforcementTable, liftingDesignsTable, embeddedItemsTable } from "@workspace/db";
 import {
   ListElementsParams,
@@ -14,6 +14,23 @@ import {
 import { STEEL_UNIT_WEIGHT, calcBar, suggestReinforcement } from "../utils/engineering.js";
 
 const router: IRouter = Router();
+
+// Order-independent stringify so dimension comparison is stable regardless of
+// JSON key ordering between the stored value and the incoming payload.
+function stableStringify(value: unknown): string {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    const obj = value as Record<string, unknown>;
+    return (
+      "{" +
+      Object.keys(obj)
+        .sort()
+        .map((k) => JSON.stringify(k) + ":" + stableStringify(obj[k]))
+        .join(",") +
+      "}"
+    );
+  }
+  return JSON.stringify(value);
+}
 
 function calcConcreteDimensions(dims: Record<string, unknown>, elementType: string) {
   let volume = 0;
@@ -117,7 +134,7 @@ router.post("/projects/:projectId/elements", async (req, res): Promise<void> => 
   if (suggestedBars.length > 0) {
     const barInserts = suggestedBars.map((bar) => {
       const calcs = calcBar(bar);
-      return { ...bar, elementId: element.id, ...calcs };
+      return { ...bar, elementId: element.id, isAuto: true, ...calcs };
     });
     await db.insert(reinforcementTable).values(barInserts);
   }
@@ -164,15 +181,62 @@ router.patch("/elements/:elementId", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const [element] = await db
-    .update(elementsTable)
-    .set(parsed.data)
-    .where(eq(elementsTable.id, params.data.elementId))
-    .returning();
-  if (!element) {
+
+  const [existing] = await db
+    .select()
+    .from(elementsTable)
+    .where(eq(elementsTable.id, params.data.elementId));
+  if (!existing) {
     res.status(404).json({ error: "Element not found" });
     return;
   }
+
+  // Only treat dimensions as "changed" when the incoming values actually differ
+  // from what's stored, so metadata-only saves don't needlessly recompute or
+  // wipe auto-suggested reinforcement.
+  const dimsChanged =
+    parsed.data.dimensions !== undefined &&
+    stableStringify(existing.dimensions ?? {}) !==
+      stableStringify(parsed.data.dimensions ?? {});
+  const updateValues: Record<string, unknown> = { ...parsed.data };
+
+  if (dimsChanged) {
+    const dims = (parsed.data.dimensions ?? {}) as Record<string, unknown>;
+    const { volume } = calcConcreteDimensions(dims, existing.elementType);
+    updateValues.concreteVolume = volume;
+    updateValues.totalWeight = volume * 2400;
+  }
+
+  const [element] = await db
+    .update(elementsTable)
+    .set(updateValues)
+    .where(eq(elementsTable.id, params.data.elementId))
+    .returning();
+
+  // Regenerate auto-suggested reinforcement when geometry input changes so the
+  // BBS and 3D viewer reflect the updated dimensions (e.g. cage count / standard).
+  // Only auto-generated bars are replaced — manually added bars are preserved.
+  if (dimsChanged) {
+    await db
+      .delete(reinforcementTable)
+      .where(
+        and(
+          eq(reinforcementTable.elementId, element.id),
+          eq(reinforcementTable.isAuto, true),
+        ),
+      );
+    const dims = (element.dimensions ?? {}) as Record<string, unknown>;
+    const cover = element.cover ?? 40;
+    const suggestedBars = suggestReinforcement(element.elementType, dims, cover);
+    if (suggestedBars.length > 0) {
+      const barInserts = suggestedBars.map((bar) => {
+        const calcs = calcBar(bar);
+        return { ...bar, elementId: element.id, isAuto: true, ...calcs };
+      });
+      await db.insert(reinforcementTable).values(barInserts);
+    }
+  }
+
   res.json(formatElement(element));
 });
 

@@ -1015,33 +1015,7 @@ components:
     ElementDimensions:
       type: object
       description: Flexible dimension set depending on element type
-      properties:
-        length:
-          type: ["number", "null"]
-        width:
-          type: ["number", "null"]
-        height:
-          type: ["number", "null"]
-        thickness:
-          type: ["number", "null"]
-        internalDiameter:
-          type: ["number", "null"]
-        externalDiameter:
-          type: ["number", "null"]
-        wallThickness:
-          type: ["number", "null"]
-        internalWidth:
-          type: ["number", "null"]
-        internalHeight:
-          type: ["number", "null"]
-        topSlabThickness:
-          type: ["number", "null"]
-        bottomSlabThickness:
-          type: ["number", "null"]
-        hasPrestressing:
-          type: ["boolean", "null"]
-        jointType:
-          type: ["string", "null"]
+      additionalProperties: true
 
     ElementInput:
       type: object
