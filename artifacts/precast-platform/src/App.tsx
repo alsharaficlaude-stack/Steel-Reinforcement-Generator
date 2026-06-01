@@ -3,6 +3,7 @@ import Dashboard from "@/pages/dashboard";
 import ProjectsList from "@/pages/projects/index";
 import ProjectNew from "@/pages/projects/new";
 import ProjectDetail from "@/pages/projects/detail";
+import ElementsLibrary from "@/pages/elements/index";
 import ElementNew from "@/pages/elements/new";
 import ElementDetail from "@/pages/elements/detail";
 import TransportList from "@/pages/transport/index";
@@ -35,6 +36,7 @@ function Router() {
         <Route path="/projects/new" component={ProjectNew} />
         <Route path="/projects/:projectId" component={ProjectDetail} />
         <Route path="/projects/:projectId/elements/new" component={ElementNew} />
+        <Route path="/elements" component={ElementsLibrary} />
         <Route path="/elements/:elementId" component={ElementDetail} />
         <Route path="/transport" component={TransportList} />
         <Route path="/transport/new" component={TransportNew} />
