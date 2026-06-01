@@ -1,0 +1,171 @@
+Enhance the existing precast platform by adding an AI Drawing Recognition Module.
+
+The purpose of this module is to allow users to upload engineering drawings, PDF drawings, CAD exports, reinforcement drawings, or scanned precast shop drawings and automatically extract all available engineering data needed to generate:
+
+* Precast Element Data
+* Reinforcement Details
+* Bar Bending Schedule (BBS)
+* Production Drawings
+* Lifting Design
+* Material Take-Off
+* 3D Models
+
+### Supported Upload Formats
+
+* PDF
+* DWG
+* DXF
+* IFC
+* PNG
+* JPG
+* JPEG
+* TIFF
+
+### AI Drawing Analysis
+
+When a drawing is uploaded, the system shall:
+
+1. Detect the precast element type automatically.
+
+2. Identify whether the element is:
+
+   * Beam
+   * Column
+   * Wall Panel
+   * Hollow Core
+   * Double Tee
+   * Pipe
+   * Jacking Pipe
+   * Box Culvert
+   * Manhole
+   * Staircase
+   * Pile
+   * Tunnel Segment
+   * Custom Element
+
+3. Extract all dimensions shown on the drawing.
+
+4. Detect reinforcement callouts.
+
+5. Detect reinforcement diameters.
+
+6. Detect reinforcement spacing.
+
+7. Detect reinforcement quantities.
+
+8. Detect concrete cover.
+
+9. Detect embedded items.
+
+10. Detect lifting anchors.
+
+11. Detect openings.
+
+12. Detect inserts and connection plates.
+
+### Pipe Recognition
+
+For pipe drawings automatically extract:
+
+* Internal Diameter
+* External Diameter
+* Wall Thickness
+* Length
+* Pipe Class
+* Standard
+* Joint Type
+* Reinforcement Cage Details
+
+### Box Culvert Recognition
+
+Automatically extract:
+
+* Internal Width
+* Internal Height
+* Wall Thickness
+* Slab Thickness
+* Length
+* Reinforcement Layout
+
+### Reinforcement Recognition
+
+Automatically identify:
+
+* Bar Marks
+* Shape Codes
+* Bar Diameters
+* Quantities
+* Spacing
+* Bar Lengths
+
+The extracted reinforcement data shall automatically populate the reinforcement database.
+
+### Confidence System
+
+For every extracted value, show:
+
+* Detected Value
+* Confidence Percentage
+
+Example:
+
+Length = 3000 mm (98%)
+
+Bar Diameter = 16 mm (95%)
+
+Allow engineers to review and edit extracted information before final approval.
+
+### Missing Information Logic
+
+If information cannot be identified from the drawing, request only the missing data from the engineer.
+
+Example:
+
+If the system successfully extracts:
+
+* Length
+* Width
+* Height
+* Reinforcement
+
+Do not ask for these values again.
+
+Only request missing information such as:
+
+* Concrete Grade
+* Exposure Class
+* Design Code
+
+### Automatic Model Creation
+
+After extraction, automatically generate:
+
+* Precast Element Record
+* Reinforcement Model
+* 3D Concrete Model
+* BBS
+* Production Drawing
+* Material Quantities
+* Lift Point Design
+
+### 3D Reconstruction
+
+Generate a 3D model from the uploaded drawing.
+
+Allow users to:
+
+* Rotate
+* Zoom
+* Pan
+* Measure
+* Edit geometry
+
+### Learning System
+
+Allow engineers to correct extracted information.
+
+Store corrections so the AI continuously improves its recognition accuracy for future drawings.
+
+### Goal
+
+The engineer should be able to upload a precast drawing and have the platform automatically populate 80–95% of the required engineering data, requiring manual input only for information that cannot be determined from the drawing.
