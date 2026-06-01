@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
-import { db, projectsTable, elementsTable } from "@workspace/db";
+import { eq, inArray, sql } from "drizzle-orm";
+import { db, projectsTable, elementsTable, reinforcementTable, liftingDesignsTable, embeddedItemsTable } from "@workspace/db";
 import {
   CreateProjectBody,
   GetProjectParams,
@@ -93,6 +93,17 @@ router.delete("/projects/:projectId", async (req, res): Promise<void> => {
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
     return;
+  }
+  const projectElements = await db
+    .select({ id: elementsTable.id })
+    .from(elementsTable)
+    .where(eq(elementsTable.projectId, params.data.projectId));
+  if (projectElements.length > 0) {
+    const elementIds = projectElements.map((e) => e.id);
+    await db.delete(reinforcementTable).where(inArray(reinforcementTable.elementId, elementIds));
+    await db.delete(liftingDesignsTable).where(inArray(liftingDesignsTable.elementId, elementIds));
+    await db.delete(embeddedItemsTable).where(inArray(embeddedItemsTable.elementId, elementIds));
+    await db.delete(elementsTable).where(eq(elementsTable.projectId, params.data.projectId));
   }
   const [deleted] = await db.delete(projectsTable).where(eq(projectsTable.id, params.data.projectId)).returning();
   if (!deleted) {

@@ -378,11 +378,13 @@ function Scene({ trailer, placements, selectedId, onSelect, onMove, onDragEnd, v
   );
 }
 
-export const TrailerViewer3D = forwardRef<TrailerViewer3DRef, TrailerViewer3DProps & {
+type TrailerViewer3DAllProps = TrailerViewer3DProps & {
   dragging: DragState | null;
   onDragStart: (drag: DragState) => void;
   onDragEndInternal: () => void;
-}>(function TrailerViewer3D({ trailer, placements, selectedId, onSelect, onMove, viewPreset, dragging, onDragStart, onDragEndInternal }, ref) {
+};
+
+export const TrailerViewer3D = forwardRef<TrailerViewer3DRef, TrailerViewer3DAllProps>(function TrailerViewer3D({ trailer, placements, selectedId, onSelect, onMove, viewPreset, dragging, onDragStart, onDragEndInternal }, ref) {
   const sceneRef = useRef<THREE.Scene | null>(null);
 
   useImperativeHandle(ref, () => ({

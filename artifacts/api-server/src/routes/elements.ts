@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, sql } from "drizzle-orm";
-import { db, elementsTable, reinforcementTable } from "@workspace/db";
+import { db, elementsTable, reinforcementTable, liftingDesignsTable, embeddedItemsTable } from "@workspace/db";
 import {
   ListElementsParams,
   CreateElementParams,
@@ -168,6 +168,9 @@ router.delete("/elements/:elementId", async (req, res): Promise<void> => {
     res.status(400).json({ error: params.error.message });
     return;
   }
+  await db.delete(reinforcementTable).where(eq(reinforcementTable.elementId, params.data.elementId));
+  await db.delete(liftingDesignsTable).where(eq(liftingDesignsTable.elementId, params.data.elementId));
+  await db.delete(embeddedItemsTable).where(eq(embeddedItemsTable.elementId, params.data.elementId));
   const [deleted] = await db.delete(elementsTable).where(eq(elementsTable.id, params.data.elementId)).returning();
   if (!deleted) {
     res.status(404).json({ error: "Element not found" });
