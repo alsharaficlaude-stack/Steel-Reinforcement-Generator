@@ -8,9 +8,11 @@
 import type { ApproveDrawingInputDimensions } from './approveDrawingInputDimensions';
 import type { ExtractedBar } from './extractedBar';
 import type { ExtractedEmbeddedItem } from './extractedEmbeddedItem';
+import type { ExtractedLiftingAnchor } from './extractedLiftingAnchor';
 
 export interface ApproveDrawingInput {
-  projectId: number;
+  /** Optional project association */
+  projectId?: number | null;
   elementName: string;
   elementType: string;
   drawingNumber?: string | null;
@@ -18,5 +20,6 @@ export interface ApproveDrawingInput {
   cover: number;
   dimensions: ApproveDrawingInputDimensions;
   reinforcementBars?: ExtractedBar[];
+  liftingAnchors?: ExtractedLiftingAnchor[];
   embeddedItems?: ExtractedEmbeddedItem[];
 }

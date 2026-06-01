@@ -1601,18 +1601,46 @@ components:
           type: integer
         shapeCode:
           type: string
-        lengthA:
+        dimensionA:
           type: number
-        lengthB:
+          nullable: true
+        dimensionB:
           type: number
-        lengthC:
+          nullable: true
+        dimensionC:
           type: number
+          nullable: true
         spacing:
           type: number
+          nullable: true
+        bendingLength:
+          type: number
+          nullable: true
+        location:
+          type: string
+          nullable: true
+        grade:
+          type: string
+          nullable: true
         confidence:
           type: number
           description: 0-1 confidence score
       required: [barType, diameter, quantity, confidence]
+
+    ExtractedLiftingAnchor:
+      type: object
+      properties:
+        anchorType:
+          type: string
+        capacity:
+          type: number
+          nullable: true
+          description: Capacity in kN
+        quantity:
+          type: integer
+        confidence:
+          type: number
+      required: [anchorType, quantity, confidence]
 
     ExtractedEmbeddedItem:
       type: object
@@ -1625,7 +1653,7 @@ components:
           type: integer
         confidence:
           type: number
-      required: [itemType, quantity, confidence]
+      required: [itemType, description, quantity, confidence]
 
     DrawingAnalysisResult:
       type: object
@@ -1640,6 +1668,8 @@ components:
         elementType:
           type: string
           nullable: true
+        elementTypeConfidence:
+          type: number
         elementName:
           type: string
           nullable: true
@@ -1649,21 +1679,43 @@ components:
         concreteGrade:
           type: string
           nullable: true
+        concreteGradeConfidence:
+          type: number
         cover:
           type: number
           nullable: true
+        coverConfidence:
+          type: number
+        exposureClass:
+          type: string
+          nullable: true
+        exposureClassConfidence:
+          type: number
         dimensions:
           type: object
           nullable: true
           additionalProperties: true
+        dimensionConfidence:
+          type: object
+          nullable: true
+          additionalProperties:
+            type: number
+          description: Per-dimension confidence map
         reinforcementBars:
           type: array
           items:
             $ref: "#/components/schemas/ExtractedBar"
+        liftingAnchors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedLiftingAnchor"
         embeddedItems:
           type: array
           items:
             $ref: "#/components/schemas/ExtractedEmbeddedItem"
+        drawingNotes:
+          type: string
+          nullable: true
         overallConfidence:
           type: number
           description: 0-1 overall confidence for this extraction
@@ -1672,17 +1724,24 @@ components:
           items:
             type: string
           description: Field names that could not be extracted
+        recommendedActions:
+          type: array
+          items:
+            type: string
+          description: Recommended actions for missing or low-confidence fields
         rawText:
           type: string
           nullable: true
           description: Raw text extracted from the drawing (for debugging)
-      required: [aiAnalyzed, fileName, fileType, reinforcementBars, embeddedItems, overallConfidence, missingFields]
+      required: [aiAnalyzed, fileName, fileType, elementTypeConfidence, concreteGradeConfidence, coverConfidence, exposureClassConfidence, reinforcementBars, liftingAnchors, embeddedItems, overallConfidence, missingFields, recommendedActions]
 
     ApproveDrawingInput:
       type: object
       properties:
         projectId:
           type: integer
+          nullable: true
+          description: Optional project association
         elementName:
           type: string
         elementType:
@@ -1701,21 +1760,27 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ExtractedBar"
+        liftingAnchors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedLiftingAnchor"
         embeddedItems:
           type: array
           items:
             $ref: "#/components/schemas/ExtractedEmbeddedItem"
-      required: [projectId, elementName, elementType, concreteGrade, cover, dimensions]
+      required: [elementName, elementType, concreteGrade, cover, dimensions]
 
     ApproveDrawingResult:
       type: object
       properties:
         elementId:
           type: integer
-        reinforcementCount:
+        barsCreated:
           type: integer
-        embeddedItemCount:
+        anchorsCreated:
+          type: integer
+        embeddedItemsCreated:
           type: integer
         message:
           type: string
-      required: [elementId, reinforcementCount, embeddedItemCount, message]
+      required: [elementId, barsCreated, anchorsCreated, embeddedItemsCreated, message]

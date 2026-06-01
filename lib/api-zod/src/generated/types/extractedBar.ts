@@ -12,10 +12,13 @@ export interface ExtractedBar {
   diameter: number;
   quantity: number;
   shapeCode?: string;
-  lengthA?: number;
-  lengthB?: number;
-  lengthC?: number;
-  spacing?: number;
+  dimensionA?: number | null;
+  dimensionB?: number | null;
+  dimensionC?: number | null;
+  spacing?: number | null;
+  bendingLength?: number | null;
+  location?: string | null;
+  grade?: string | null;
   /** 0-1 confidence score */
   confidence: number;
 }

@@ -1,3 +1,3 @@
-- [Pipe form architecture](pipe-form-arch.md) — dedicated PipeElementForm component replaces generic Step 2 for pipe/jacking_pipe; all data stored in dimensions JSONB
-- [TS hook call signatures](ts-hook-signatures.md) — generated hooks require elementId as top-level param, not inside data; delete hooks use barId/itemId not id
-- [Transport module design](transport-module.md) — coordinate system, drag-drop pattern, checks algorithm, auto-arrange bin-packing
+- [Drawing recognition route patterns](drawing-recognition-patterns.md) — multer must accept all extensions; DWG/DXF/IFC handled in-route not by fileFilter.
+- [projectId nullable for standalone elements](elements-nullable-projectid.md) — elementsTable.projectId is nullable; standalone elements (no project) are valid.
+- [Wouter navigation + shadcn Select sentinel](frontend-patterns.md) — App uses wouter (not react-router-dom); SelectItem value must never be empty string, use sentinel like "none".

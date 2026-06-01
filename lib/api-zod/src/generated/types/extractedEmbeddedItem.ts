@@ -8,7 +8,7 @@
 
 export interface ExtractedEmbeddedItem {
   itemType: string;
-  description?: string;
+  description: string;
   quantity: number;
   confidence: number;
 }

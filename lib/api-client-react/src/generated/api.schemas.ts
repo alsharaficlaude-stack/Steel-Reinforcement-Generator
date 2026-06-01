@@ -637,22 +637,38 @@ export interface ExtractedBar {
   diameter: number;
   quantity: number;
   shapeCode?: string;
-  lengthA?: number;
-  lengthB?: number;
-  lengthC?: number;
-  spacing?: number;
+  dimensionA?: number | null;
+  dimensionB?: number | null;
+  dimensionC?: number | null;
+  spacing?: number | null;
+  bendingLength?: number | null;
+  location?: string | null;
+  grade?: string | null;
   /** 0-1 confidence score */
+  confidence: number;
+}
+
+export interface ExtractedLiftingAnchor {
+  anchorType: string;
+  /** Capacity in kN */
+  capacity?: number | null;
+  quantity: number;
   confidence: number;
 }
 
 export interface ExtractedEmbeddedItem {
   itemType: string;
-  description?: string;
+  description: string;
   quantity: number;
   confidence: number;
 }
 
 export type DrawingAnalysisResultDimensions = { [key: string]: unknown } | null;
+
+/**
+ * Per-dimension confidence map
+ */
+export type DrawingAnalysisResultDimensionConfidence = {[key: string]: number} | null;
 
 export interface DrawingAnalysisResult {
   /** true if GPT-4o vision was used, false if rule-based fallback */
@@ -660,17 +676,28 @@ export interface DrawingAnalysisResult {
   fileName: string;
   fileType: string;
   elementType?: string | null;
+  elementTypeConfidence: number;
   elementName?: string | null;
   drawingNumber?: string | null;
   concreteGrade?: string | null;
+  concreteGradeConfidence: number;
   cover?: number | null;
+  coverConfidence: number;
+  exposureClass?: string | null;
+  exposureClassConfidence: number;
   dimensions?: DrawingAnalysisResultDimensions;
+  /** Per-dimension confidence map */
+  dimensionConfidence?: DrawingAnalysisResultDimensionConfidence;
   reinforcementBars: ExtractedBar[];
+  liftingAnchors: ExtractedLiftingAnchor[];
   embeddedItems: ExtractedEmbeddedItem[];
+  drawingNotes?: string | null;
   /** 0-1 overall confidence for this extraction */
   overallConfidence: number;
   /** Field names that could not be extracted */
   missingFields: string[];
+  /** Recommended actions for missing or low-confidence fields */
+  recommendedActions: string[];
   /** Raw text extracted from the drawing (for debugging) */
   rawText?: string | null;
 }
@@ -678,7 +705,8 @@ export interface DrawingAnalysisResult {
 export type ApproveDrawingInputDimensions = { [key: string]: unknown };
 
 export interface ApproveDrawingInput {
-  projectId: number;
+  /** Optional project association */
+  projectId?: number | null;
   elementName: string;
   elementType: string;
   drawingNumber?: string | null;
@@ -686,13 +714,15 @@ export interface ApproveDrawingInput {
   cover: number;
   dimensions: ApproveDrawingInputDimensions;
   reinforcementBars?: ExtractedBar[];
+  liftingAnchors?: ExtractedLiftingAnchor[];
   embeddedItems?: ExtractedEmbeddedItem[];
 }
 
 export interface ApproveDrawingResult {
   elementId: number;
-  reinforcementCount: number;
-  embeddedItemCount: number;
+  barsCreated: number;
+  anchorsCreated: number;
+  embeddedItemsCreated: number;
   message: string;
 }
 

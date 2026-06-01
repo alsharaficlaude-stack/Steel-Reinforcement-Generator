@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 
 export const elementsTable = pgTable("elements", {
   id: serial("id").primaryKey(),
-  projectId: integer("project_id").notNull(),
+  projectId: integer("project_id"),
   name: text("name").notNull(),
   elementType: text("element_type").notNull(),
   drawingNumber: text("drawing_number"),

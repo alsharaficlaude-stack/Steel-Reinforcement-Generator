@@ -8,7 +8,8 @@
 
 export interface ApproveDrawingResult {
   elementId: number;
-  reinforcementCount: number;
-  embeddedItemCount: number;
+  barsCreated: number;
+  anchorsCreated: number;
+  embeddedItemsCreated: number;
   message: string;
 }

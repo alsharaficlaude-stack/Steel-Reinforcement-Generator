@@ -737,31 +737,48 @@ export const AnalyseDrawingResponse = zod.object({
   "fileName": zod.string(),
   "fileType": zod.string(),
   "elementType": zod.string().nullish(),
+  "elementTypeConfidence": zod.number(),
   "elementName": zod.string().nullish(),
   "drawingNumber": zod.string().nullish(),
   "concreteGrade": zod.string().nullish(),
+  "concreteGradeConfidence": zod.number(),
   "cover": zod.number().nullish(),
+  "coverConfidence": zod.number(),
+  "exposureClass": zod.string().nullish(),
+  "exposureClassConfidence": zod.number(),
   "dimensions": zod.record(zod.string(), zod.unknown()).nullish(),
+  "dimensionConfidence": zod.record(zod.string(), zod.number()).nullish().describe('Per-dimension confidence map'),
   "reinforcementBars": zod.array(zod.object({
   "barType": zod.string(),
   "barMark": zod.string().optional(),
   "diameter": zod.number(),
   "quantity": zod.number(),
   "shapeCode": zod.string().optional(),
-  "lengthA": zod.number().optional(),
-  "lengthB": zod.number().optional(),
-  "lengthC": zod.number().optional(),
-  "spacing": zod.number().optional(),
+  "dimensionA": zod.number().nullish(),
+  "dimensionB": zod.number().nullish(),
+  "dimensionC": zod.number().nullish(),
+  "spacing": zod.number().nullish(),
+  "bendingLength": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "grade": zod.string().nullish(),
   "confidence": zod.number().describe('0-1 confidence score')
 })),
-  "embeddedItems": zod.array(zod.object({
-  "itemType": zod.string(),
-  "description": zod.string().optional(),
+  "liftingAnchors": zod.array(zod.object({
+  "anchorType": zod.string(),
+  "capacity": zod.number().nullish().describe('Capacity in kN'),
   "quantity": zod.number(),
   "confidence": zod.number()
 })),
+  "embeddedItems": zod.array(zod.object({
+  "itemType": zod.string(),
+  "description": zod.string(),
+  "quantity": zod.number(),
+  "confidence": zod.number()
+})),
+  "drawingNotes": zod.string().nullish(),
   "overallConfidence": zod.number().describe('0-1 overall confidence for this extraction'),
   "missingFields": zod.array(zod.string()).describe('Field names that could not be extracted'),
+  "recommendedActions": zod.array(zod.string()).describe('Recommended actions for missing or low-confidence fields'),
   "rawText": zod.string().nullish().describe('Raw text extracted from the drawing (for debugging)')
 })
 
@@ -770,7 +787,7 @@ export const AnalyseDrawingResponse = zod.object({
  * @summary Approve extracted drawing data and create element records
  */
 export const ApproveDrawingBody = zod.object({
-  "projectId": zod.number(),
+  "projectId": zod.number().nullish().describe('Optional project association'),
   "elementName": zod.string(),
   "elementType": zod.string(),
   "drawingNumber": zod.string().nullish(),
@@ -783,15 +800,24 @@ export const ApproveDrawingBody = zod.object({
   "diameter": zod.number(),
   "quantity": zod.number(),
   "shapeCode": zod.string().optional(),
-  "lengthA": zod.number().optional(),
-  "lengthB": zod.number().optional(),
-  "lengthC": zod.number().optional(),
-  "spacing": zod.number().optional(),
+  "dimensionA": zod.number().nullish(),
+  "dimensionB": zod.number().nullish(),
+  "dimensionC": zod.number().nullish(),
+  "spacing": zod.number().nullish(),
+  "bendingLength": zod.number().nullish(),
+  "location": zod.string().nullish(),
+  "grade": zod.string().nullish(),
   "confidence": zod.number().describe('0-1 confidence score')
+})).optional(),
+  "liftingAnchors": zod.array(zod.object({
+  "anchorType": zod.string(),
+  "capacity": zod.number().nullish().describe('Capacity in kN'),
+  "quantity": zod.number(),
+  "confidence": zod.number()
 })).optional(),
   "embeddedItems": zod.array(zod.object({
   "itemType": zod.string(),
-  "description": zod.string().optional(),
+  "description": zod.string(),
   "quantity": zod.number(),
   "confidence": zod.number()
 })).optional()
