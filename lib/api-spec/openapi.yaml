@@ -1,22 +1,39 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Precast Engineering Platform API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: projects
+    description: Project management
+  - name: elements
+    description: Precast element management
+  - name: reinforcement
+    description: Reinforcement bar management
+  - name: bbs
+    description: Bar bending schedule
+  - name: lifting
+    description: Lifting design
+  - name: embedded-items
+    description: Embedded item management
+  - name: reports
+    description: Engineering reports
+  - name: ai
+    description: AI-assisted design
+  - name: dashboard
+    description: Dashboard and analytics
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +41,497 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # ─── Dashboard ────────────────────────────────────────────────
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get dashboard statistics
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  # ─── Projects ────────────────────────────────────────────────
+  /projects:
+    get:
+      operationId: listProjects
+      tags: [projects]
+      summary: List all projects
+      responses:
+        "200":
+          description: List of projects
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Project"
+    post:
+      operationId: createProject
+      tags: [projects]
+      summary: Create a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+
+  /projects/{projectId}:
+    get:
+      operationId: getProject
+      tags: [projects]
+      summary: Get a project by ID
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateProject
+      tags: [projects]
+      summary: Update a project
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProjectUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+    delete:
+      operationId: deleteProject
+      tags: [projects]
+      summary: Delete a project
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Elements ────────────────────────────────────────────────
+  /projects/{projectId}/elements:
+    get:
+      operationId: listElements
+      tags: [elements]
+      summary: List elements in a project
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Elements list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Element"
+    post:
+      operationId: createElement
+      tags: [elements]
+      summary: Create a precast element
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Element"
+
+  /elements/{elementId}:
+    get:
+      operationId: getElement
+      tags: [elements]
+      summary: Get a precast element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Element
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Element"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateElement
+      tags: [elements]
+      summary: Update a precast element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Element"
+    delete:
+      operationId: deleteElement
+      tags: [elements]
+      summary: Delete an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  /elements/{elementId}/material-takeoff:
+    get:
+      operationId: getMaterialTakeoff
+      tags: [elements]
+      summary: Calculate material quantities for an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Material takeoff
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaterialTakeoff"
+
+  # ─── Reinforcement ────────────────────────────────────────────
+  /elements/{elementId}/reinforcement:
+    get:
+      operationId: listReinforcement
+      tags: [reinforcement]
+      summary: List reinforcement bars for an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Reinforcement bars
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReinforcementBar"
+    post:
+      operationId: createReinforcementBar
+      tags: [reinforcement]
+      summary: Add a reinforcement bar to an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReinforcementBarInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReinforcementBar"
+
+  /reinforcement/{barId}:
+    patch:
+      operationId: updateReinforcementBar
+      tags: [reinforcement]
+      summary: Update a reinforcement bar
+      parameters:
+        - name: barId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReinforcementBarUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReinforcementBar"
+    delete:
+      operationId: deleteReinforcementBar
+      tags: [reinforcement]
+      summary: Delete a reinforcement bar
+      parameters:
+        - name: barId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── Bar Bending Schedule ─────────────────────────────────────
+  /elements/{elementId}/bbs:
+    get:
+      operationId: getBBS
+      tags: [bbs]
+      summary: Get the bar bending schedule for an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Bar bending schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BBSResult"
+
+  /elements/{elementId}/bbs/generate:
+    post:
+      operationId: generateBBS
+      tags: [bbs]
+      summary: Regenerate the bar bending schedule
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Generated BBS
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BBSResult"
+
+  # ─── Lifting Design ────────────────────────────────────────────
+  /elements/{elementId}/lifting:
+    get:
+      operationId: getLiftingDesign
+      tags: [lifting]
+      summary: Get lifting design for an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Lifting design
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiftingDesign"
+    post:
+      operationId: saveLiftingDesign
+      tags: [lifting]
+      summary: Save or update lifting design
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LiftingDesignInput"
+      responses:
+        "200":
+          description: Saved lifting design
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiftingDesign"
+
+  # ─── Embedded Items ────────────────────────────────────────────
+  /elements/{elementId}/embedded-items:
+    get:
+      operationId: listEmbeddedItems
+      tags: [embedded-items]
+      summary: List embedded items for an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Embedded items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmbeddedItem"
+    post:
+      operationId: createEmbeddedItem
+      tags: [embedded-items]
+      summary: Add an embedded item to an element
+      parameters:
+        - name: elementId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmbeddedItemInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmbeddedItem"
+
+  /embedded-items/{itemId}:
+    delete:
+      operationId: deleteEmbeddedItem
+      tags: [embedded-items]
+      summary: Delete an embedded item
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # ─── AI ────────────────────────────────────────────────────────
+  /ai/parse-element:
+    post:
+      operationId: aiParseElement
+      tags: [ai]
+      summary: Parse natural language into element specification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIParsedInput"
+      responses:
+        "200":
+          description: Parsed element specification
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIParsedResult"
+
+  /ai/suggest-reinforcement:
+    post:
+      operationId: aiSuggestReinforcement
+      tags: [ai]
+      summary: AI-suggested reinforcement for an element
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIReinforcementRequest"
+      responses:
+        "200":
+          description: Reinforcement suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIReinforcementResult"
+
+# ─── Schemas ──────────────────────────────────────────────────────
 components:
   schemas:
     HealthStatus:
@@ -31,6 +539,706 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
 
+    DashboardStats:
+      type: object
+      properties:
+        totalProjects:
+          type: integer
+        totalElements:
+          type: integer
+        totalSteelWeight:
+          type: number
+        totalConcreteVolume:
+          type: number
+        elementsByType:
+          type: array
+          items:
+            $ref: "#/components/schemas/ElementTypeCount"
+        recentProjects:
+          type: array
+          items:
+            $ref: "#/components/schemas/Project"
+      required:
+        - totalProjects
+        - totalElements
+        - totalSteelWeight
+        - totalConcreteVolume
+        - elementsByType
+        - recentProjects
+
+    ElementTypeCount:
+      type: object
+      properties:
+        elementType:
+          type: string
+        count:
+          type: integer
+      required: [elementType, count]
+
+    Project:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: ["string", "null"]
+        clientName:
+          type: ["string", "null"]
+        projectNumber:
+          type: ["string", "null"]
+        location:
+          type: ["string", "null"]
+        concreteStandard:
+          type: string
+          enum: [BS8666, ACI318, Eurocode2]
+        status:
+          type: string
+          enum: [active, completed, archived]
+        elementCount:
+          type: integer
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - name
+        - concreteStandard
+        - status
+        - elementCount
+        - createdAt
+        - updatedAt
+
+    ProjectInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        clientName:
+          type: string
+        projectNumber:
+          type: string
+        location:
+          type: string
+        concreteStandard:
+          type: string
+          enum: [BS8666, ACI318, Eurocode2]
+      required: [name, concreteStandard]
+
+    ProjectUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        description:
+          type: string
+        clientName:
+          type: string
+        projectNumber:
+          type: string
+        location:
+          type: string
+        concreteStandard:
+          type: string
+          enum: [BS8666, ACI318, Eurocode2]
+        status:
+          type: string
+          enum: [active, completed, archived]
+
+    Element:
+      type: object
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: integer
+        name:
+          type: string
+        elementType:
+          type: string
+          enum:
+            - beam
+            - column
+            - slab
+            - hollow_core_slab
+            - double_tee
+            - wall_panel
+            - sandwich_panel
+            - staircase
+            - pile
+            - pipe
+            - jacking_pipe
+            - box_culvert
+            - manhole_ring
+            - manhole_base
+            - u_drain
+            - l_wall
+            - tunnel_segment
+            - custom
+        drawingNumber:
+          type: ["string", "null"]
+        revision:
+          type: string
+        concreteGrade:
+          type: string
+        cover:
+          type: number
+        dimensions:
+          $ref: "#/components/schemas/ElementDimensions"
+        notes:
+          type: ["string", "null"]
+        steelWeight:
+          type: ["number", "null"]
+        concreteVolume:
+          type: ["number", "null"]
+        totalWeight:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - projectId
+        - name
+        - elementType
+        - revision
+        - concreteGrade
+        - cover
+        - dimensions
+        - createdAt
+        - updatedAt
+
+    ElementDimensions:
+      type: object
+      description: Flexible dimension set depending on element type
+      properties:
+        length:
+          type: ["number", "null"]
+        width:
+          type: ["number", "null"]
+        height:
+          type: ["number", "null"]
+        thickness:
+          type: ["number", "null"]
+        internalDiameter:
+          type: ["number", "null"]
+        externalDiameter:
+          type: ["number", "null"]
+        wallThickness:
+          type: ["number", "null"]
+        internalWidth:
+          type: ["number", "null"]
+        internalHeight:
+          type: ["number", "null"]
+        topSlabThickness:
+          type: ["number", "null"]
+        bottomSlabThickness:
+          type: ["number", "null"]
+        hasPrestressing:
+          type: ["boolean", "null"]
+        jointType:
+          type: ["string", "null"]
+
+    ElementInput:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        elementType:
+          type: string
+          enum:
+            - beam
+            - column
+            - slab
+            - hollow_core_slab
+            - double_tee
+            - wall_panel
+            - sandwich_panel
+            - staircase
+            - pile
+            - pipe
+            - jacking_pipe
+            - box_culvert
+            - manhole_ring
+            - manhole_base
+            - u_drain
+            - l_wall
+            - tunnel_segment
+            - custom
+        drawingNumber:
+          type: string
+        concreteGrade:
+          type: string
+        cover:
+          type: number
+        dimensions:
+          $ref: "#/components/schemas/ElementDimensions"
+        notes:
+          type: string
+      required: [name, elementType, concreteGrade, cover, dimensions]
+
+    ElementUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        drawingNumber:
+          type: string
+        concreteGrade:
+          type: string
+        cover:
+          type: number
+        dimensions:
+          $ref: "#/components/schemas/ElementDimensions"
+        notes:
+          type: string
+
+    MaterialTakeoff:
+      type: object
+      properties:
+        elementId:
+          type: integer
+        concreteVolume:
+          type: number
+        concreteWeight:
+          type: number
+        concreteSurfaceArea:
+          type: number
+        totalSteelWeight:
+          type: number
+        totalSteelLength:
+          type: number
+        shippingWeight:
+          type: number
+        centreOfGravityX:
+          type: number
+        centreOfGravityY:
+          type: number
+        centreOfGravityZ:
+          type: number
+        steelByDiameter:
+          type: array
+          items:
+            $ref: "#/components/schemas/SteelByDiameter"
+      required:
+        - elementId
+        - concreteVolume
+        - concreteWeight
+        - concreteSurfaceArea
+        - totalSteelWeight
+        - totalSteelLength
+        - shippingWeight
+        - centreOfGravityX
+        - centreOfGravityY
+        - centreOfGravityZ
+        - steelByDiameter
+
+    SteelByDiameter:
+      type: object
+      properties:
+        diameter:
+          type: integer
+        totalLength:
+          type: number
+        totalWeight:
+          type: number
+        barCount:
+          type: integer
+      required: [diameter, totalLength, totalWeight, barCount]
+
+    ReinforcementBar:
+      type: object
+      properties:
+        id:
+          type: integer
+        elementId:
+          type: integer
+        barMark:
+          type: string
+        barType:
+          type: string
+          enum: [main, stirrup, mesh, circular, link, distribution]
+        diameter:
+          type: integer
+        quantity:
+          type: integer
+        shapeCode:
+          type: string
+        zone:
+          type: ["string", "null"]
+        spacing:
+          type: ["number", "null"]
+        dimensionA:
+          type: ["number", "null"]
+        dimensionB:
+          type: ["number", "null"]
+        dimensionC:
+          type: ["number", "null"]
+        dimensionD:
+          type: ["number", "null"]
+        cutLength:
+          type: ["number", "null"]
+        totalLength:
+          type: ["number", "null"]
+        unitWeight:
+          type: ["number", "null"]
+        totalWeight:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+      required:
+        - id
+        - elementId
+        - barMark
+        - barType
+        - diameter
+        - quantity
+        - shapeCode
+
+    ReinforcementBarInput:
+      type: object
+      properties:
+        barMark:
+          type: string
+        barType:
+          type: string
+          enum: [main, stirrup, mesh, circular, link, distribution]
+        diameter:
+          type: integer
+        quantity:
+          type: integer
+        shapeCode:
+          type: string
+        zone:
+          type: string
+        spacing:
+          type: number
+        dimensionA:
+          type: number
+        dimensionB:
+          type: number
+        dimensionC:
+          type: number
+        dimensionD:
+          type: number
+        notes:
+          type: string
+      required: [barMark, barType, diameter, quantity, shapeCode]
+
+    ReinforcementBarUpdate:
+      type: object
+      properties:
+        barMark:
+          type: string
+        barType:
+          type: string
+          enum: [main, stirrup, mesh, circular, link, distribution]
+        diameter:
+          type: integer
+        quantity:
+          type: integer
+        shapeCode:
+          type: string
+        zone:
+          type: string
+        spacing:
+          type: number
+        dimensionA:
+          type: number
+        dimensionB:
+          type: number
+        dimensionC:
+          type: number
+        dimensionD:
+          type: number
+        notes:
+          type: string
+
+    BBSResult:
+      type: object
+      properties:
+        elementId:
+          type: integer
+        elementName:
+          type: string
+        standard:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/BBSRow"
+        summary:
+          $ref: "#/components/schemas/BBSSummary"
+        generatedAt:
+          type: string
+      required: [elementId, elementName, standard, rows, summary, generatedAt]
+
+    BBSRow:
+      type: object
+      properties:
+        barMark:
+          type: string
+        element:
+          type: string
+        diameter:
+          type: integer
+        shapeCode:
+          type: string
+        quantity:
+          type: integer
+        noOfBars:
+          type: integer
+        total:
+          type: integer
+        cutLength:
+          type: number
+        dimensionA:
+          type: ["number", "null"]
+        dimensionB:
+          type: ["number", "null"]
+        dimensionC:
+          type: ["number", "null"]
+        dimensionD:
+          type: ["number", "null"]
+        totalLength:
+          type: number
+        unitWeight:
+          type: number
+        totalWeight:
+          type: number
+      required:
+        - barMark
+        - element
+        - diameter
+        - shapeCode
+        - quantity
+        - noOfBars
+        - total
+        - cutLength
+        - totalLength
+        - unitWeight
+        - totalWeight
+
+    BBSSummary:
+      type: object
+      properties:
+        totalWeight:
+          type: number
+        totalLength:
+          type: number
+        byDiameter:
+          type: array
+          items:
+            $ref: "#/components/schemas/SteelByDiameter"
+      required: [totalWeight, totalLength, byDiameter]
+
+    LiftingDesign:
+      type: object
+      properties:
+        id:
+          type: integer
+        elementId:
+          type: integer
+        liftingMethod:
+          type: string
+          enum: [vertical, tilting, horizontal, inclined]
+        numberOfLiftPoints:
+          type: integer
+        anchorType:
+          type: string
+        slingAngle:
+          type: number
+        safetyFactor:
+          type: number
+        elementWeight:
+          type: number
+        steelWeight:
+          type: number
+        totalWeight:
+          type: number
+        dynamicFactor:
+          type: number
+        designLoad:
+          type: number
+        loadPerAnchor:
+          type: number
+        slingForce:
+          type: number
+        anchorCapacity:
+          type: number
+        safetyCheck:
+          type: boolean
+        liftPoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiftPoint"
+        notes:
+          type: ["string", "null"]
+      required:
+        - id
+        - elementId
+        - liftingMethod
+        - numberOfLiftPoints
+        - anchorType
+        - slingAngle
+        - safetyFactor
+        - elementWeight
+        - steelWeight
+        - totalWeight
+        - dynamicFactor
+        - designLoad
+        - loadPerAnchor
+        - slingForce
+        - anchorCapacity
+        - safetyCheck
+        - liftPoints
+
+    LiftPoint:
+      type: object
+      properties:
+        id:
+          type: integer
+        x:
+          type: number
+        y:
+          type: number
+        z:
+          type: number
+        load:
+          type: number
+      required: [id, x, y, z, load]
+
+    LiftingDesignInput:
+      type: object
+      properties:
+        liftingMethod:
+          type: string
+          enum: [vertical, tilting, horizontal, inclined]
+        numberOfLiftPoints:
+          type: integer
+        anchorType:
+          type: string
+        slingAngle:
+          type: number
+        safetyFactor:
+          type: number
+        notes:
+          type: string
+      required:
+        [liftingMethod, numberOfLiftPoints, anchorType, slingAngle, safetyFactor]
+
+    EmbeddedItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        elementId:
+          type: integer
+        itemType:
+          type: string
+          enum:
+            [ferrule, threaded_insert, connection_plate, lifting_anchor, dowel, custom]
+        description:
+          type: string
+        quantity:
+          type: integer
+        positionX:
+          type: ["number", "null"]
+        positionY:
+          type: ["number", "null"]
+        positionZ:
+          type: ["number", "null"]
+        notes:
+          type: ["string", "null"]
+      required: [id, elementId, itemType, description, quantity]
+
+    EmbeddedItemInput:
+      type: object
+      properties:
+        itemType:
+          type: string
+          enum:
+            [ferrule, threaded_insert, connection_plate, lifting_anchor, dowel, custom]
+        description:
+          type: string
+        quantity:
+          type: integer
+        positionX:
+          type: number
+        positionY:
+          type: number
+        positionZ:
+          type: number
+        notes:
+          type: string
+      required: [itemType, description, quantity]
+
+    AIParsedInput:
+      type: object
+      properties:
+        prompt:
+          type: string
+          minLength: 1
+      required: [prompt]
+
+    AIParsedResult:
+      type: object
+      properties:
+        elementType:
+          type: string
+        elementName:
+          type: string
+        dimensions:
+          $ref: "#/components/schemas/ElementDimensions"
+        concreteGrade:
+          type: string
+        cover:
+          type: number
+        suggestedReinforcement:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReinforcementBarInput"
+        confidence:
+          type: number
+        explanation:
+          type: string
+      required:
+        - elementType
+        - elementName
+        - dimensions
+        - concreteGrade
+        - cover
+        - suggestedReinforcement
+        - confidence
+        - explanation
+
+    AIReinforcementRequest:
+      type: object
+      properties:
+        elementId:
+          type: integer
+      required: [elementId]
+
+    AIReinforcementResult:
+      type: object
+      properties:
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReinforcementBarInput"
+        explanation:
+          type: string
+        standardReference:
+          type: string
+      required: [suggestions, explanation, standardReference]

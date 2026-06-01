@@ -1,0 +1,385 @@
+# Build an AI-Powered Precast Engineering Platform
+
+Create a professional web-based engineering platform for precast concrete manufacturers, consultants, and structural engineers.
+
+The platform's purpose is to automatically generate:
+
+1. Bar Bending Schedules (BBS)
+2. Production Drawings
+3. Reinforcement Drawings
+4. Lifting Hook / Lifting Anchor Design
+5. Material Take-Offs
+6. Concrete Quantities
+7. Steel Quantities
+8. CAD Exports (DXF/DWG)
+9. 3D Reinforcement Models
+10. Engineering Reports
+
+The platform must be capable of handling any precast concrete element.
+
+---
+
+## Supported Precast Elements
+
+Create dedicated modules for:
+
+* Beam
+* Column
+* Slab
+* Hollow Core Slab
+* Double Tee
+* Wall Panel
+* Sandwich Panel
+* Staircase
+* Pile
+* Pipe
+* Jacking Pipe
+* Box Culvert
+* Manhole Ring
+* Manhole Base
+* U-Drain
+* L-Wall
+* Tunnel Segment
+* Custom Precast Element
+
+---
+
+## Dynamic Engineering Input Forms
+
+When a user selects an element type, display only the relevant fields.
+
+### Pipe / Jacking Pipe
+
+Input Fields:
+
+* Internal Diameter
+* External Diameter
+* Wall Thickness
+* Length
+* Joint Type
+* Concrete Grade
+* Cover
+* Reinforcement Layers
+* Circular Reinforcement Details
+
+### Box Culvert
+
+Input Fields:
+
+* Internal Width
+* Internal Height
+* Wall Thickness
+* Top Slab Thickness
+* Bottom Slab Thickness
+* Length
+
+### Beam
+
+Input Fields:
+
+* Width
+* Height
+* Length
+* Corbel Details
+* Prestressing Option
+
+### Wall Panel
+
+Input Fields:
+
+* Length
+* Height
+* Thickness
+* Opening Locations
+* Embedded Items
+
+---
+
+## Reinforcement Module
+
+Allow engineers to define reinforcement data.
+
+### Main Reinforcement
+
+* Bar Mark
+* Diameter
+* Quantity
+* Shape Code
+* Start Point
+* End Point
+* Cover
+
+### Stirrups
+
+* Diameter
+* Shape
+* Spacing
+* Zone
+
+### Mesh Reinforcement
+
+* Bar Diameter
+* X Spacing
+* Y Spacing
+
+### Circular Reinforcement
+
+For pipes and manholes:
+
+* Ring Diameter
+* Spacing
+* Number of Rings
+
+---
+
+## Automatic Bar Bending Schedule Generator
+
+The software must automatically calculate:
+
+* Bar Length
+* Shape Dimensions
+* Bend Allowances
+* Hook Lengths
+* Total Length
+* Unit Weight
+* Total Weight
+
+Generate professional BBS tables.
+
+Example:
+
+Bar Mark | Dia | Shape Code | Length | Qty | Total Length | Weight
+
+The BBS must comply with:
+
+* BS8666
+* ACI 318
+* Eurocode 2
+
+---
+
+## Production Drawing Generator
+
+Automatically generate:
+
+### General Arrangement Drawing
+
+* Plan View
+* Front Elevation
+* Side Elevation
+
+### Reinforcement Drawing
+
+* Main Bars
+* Stirrups
+* Mesh
+* Ring Reinforcement
+
+### Section Views
+
+Automatically create sections through critical reinforcement zones.
+
+### Dimensions
+
+Automatically dimension:
+
+* Overall Geometry
+* Reinforcement Locations
+* Openings
+* Embedded Items
+
+---
+
+## Lifting Design Module
+
+The platform must automatically design lifting points.
+
+Engineer Inputs:
+
+* Lifting Method
+* Number of Lift Points
+* Anchor Type
+* Sling Angle
+* Safety Factor
+
+System Calculations:
+
+* Concrete Weight
+* Reinforcement Weight
+* Total Element Weight
+* Centre of Gravity
+* Load Per Anchor
+* Dynamic Load Effects
+* Sling Forces
+
+Outputs:
+
+* Recommended Lift Point Locations
+* Anchor Capacities
+* Hook Design
+* Lifting Drawing
+
+---
+
+## Embedded Item Module
+
+Allow insertion of:
+
+* Ferrules
+* Threaded Inserts
+* Connection Plates
+* Lifting Anchors
+* Dowels
+* Custom Embedded Parts
+
+All embedded items must appear automatically on drawings.
+
+---
+
+## Engineering Calculations Engine
+
+Automatically calculate:
+
+### Concrete
+
+* Volume
+* Weight
+* Surface Area
+
+### Reinforcement
+
+* Total Steel Weight
+* Total Steel Length
+
+### Transportation
+
+* Shipping Weight
+* Centre of Gravity
+
+### Lifting
+
+* Anchor Loads
+* Hook Capacities
+* Safety Checks
+
+---
+
+## 3D Reinforcement Modeling
+
+Use Three.js and React Three Fiber.
+
+Generate:
+
+* Concrete Geometry
+* Reinforcement Cage
+* Embedded Items
+* Lifting Anchors
+
+Allow:
+
+* Rotate
+* Pan
+* Zoom
+* Transparency Mode
+* Reinforcement Only View
+
+---
+
+## CAD Export Engine
+
+Generate professional exports:
+
+### 2D
+
+* DXF
+* DWG
+
+### 3D
+
+* IFC
+* STEP
+
+Exports must include:
+
+* Concrete Geometry
+* Reinforcement
+* Embedded Items
+* Lifting Anchors
+* Dimensions
+* Annotations
+
+Files must open correctly in:
+
+* AutoCAD
+* Civil 3D
+* Revit
+* Tekla
+* BricsCAD
+
+---
+
+## AI-Assisted Design
+
+Add an AI assistant.
+
+The engineer should be able to type:
+
+"Create a jacking pipe with ID 500 mm, OD 765 mm, length 3000 mm."
+
+The system automatically generates:
+
+* Geometry
+* Reinforcement Suggestions
+* BBS
+* Production Drawing
+* Lift Point Design
+* Material Take-Off
+
+---
+
+## Report Generation
+
+Generate professional PDF reports containing:
+
+* Company Logo
+* Project Information
+* Design Inputs
+* Reinforcement Schedule
+* BBS
+* Production Drawings
+* Lift Point Design
+* Material Quantities
+* Engineering Notes
+
+---
+
+## Database Structure
+
+Create scalable database tables for:
+
+* Projects
+* Elements
+* Reinforcement
+* Drawings
+* Lift Designs
+* Embedded Items
+* Revisions
+* Reports
+
+Include revision control and audit history.
+
+---
+
+## End Goal
+
+The final application should function as a complete precast engineering and detailing platform that allows an engineer to enter geometry and reinforcement data and automatically generate:
+
+* Bar Bending Schedules
+* Reinforcement Drawings
+* Production Drawings
+* Lift Point Design
+* 3D Reinforcement Models
+* CAD Files
+* Engineering Reports
+
+The system must be suitable for real-world precast manufacturing companies and infrastructure projects.
