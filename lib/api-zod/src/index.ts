@@ -1,20 +1,13 @@
 export * from "./generated/api";
-// Re-export all generated types except analyseDrawingBody which conflicts with
-// the same-named Zod schema const in generated/api (use z.infer<typeof AnalyseDrawingBody> instead)
 export type * from "./generated/types/aIParsedInput";
 export type * from "./generated/types/aIParsedResult";
 export type * from "./generated/types/aIReinforcementRequest";
 export type * from "./generated/types/aIReinforcementResult";
-export type * from "./generated/types/approveDrawingInput";
-export type * from "./generated/types/approveDrawingInputDimensions";
-export type * from "./generated/types/approveDrawingResult";
 export type * from "./generated/types/autoArrangeResult";
 export type * from "./generated/types/bBSResult";
 export type * from "./generated/types/bBSRow";
 export type * from "./generated/types/bBSSummary";
 export type * from "./generated/types/dashboardStats";
-export type * from "./generated/types/drawingAnalysisResult";
-export type * from "./generated/types/drawingAnalysisResultDimensions";
 export type * from "./generated/types/element";
 export type * from "./generated/types/elementDimensions";
 export type * from "./generated/types/elementElementType";
@@ -26,10 +19,6 @@ export type * from "./generated/types/embeddedItem";
 export type * from "./generated/types/embeddedItemInput";
 export type * from "./generated/types/embeddedItemInputItemType";
 export type * from "./generated/types/embeddedItemItemType";
-export type * from "./generated/types/drawingAnalysisResultDimensionConfidence";
-export type * from "./generated/types/extractedBar";
-export type * from "./generated/types/extractedEmbeddedItem";
-export type * from "./generated/types/extractedLiftingAnchor";
 export type * from "./generated/types/healthStatus";
 export type * from "./generated/types/liftingDesign";
 export type * from "./generated/types/liftingDesignInput";
