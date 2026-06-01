@@ -10,6 +10,7 @@ import embeddedItemsRouter from "./embedded-items";
 import aiRouter from "./ai";
 import transportRouter from "./transport";
 import drawingRecognitionRouter from "./drawing-recognition";
+import settingsRouter from "./settings";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(embeddedItemsRouter);
 router.use(aiRouter);
 router.use(transportRouter);
 router.use(drawingRecognitionRouter);
+router.use(settingsRouter);
 
 export default router;

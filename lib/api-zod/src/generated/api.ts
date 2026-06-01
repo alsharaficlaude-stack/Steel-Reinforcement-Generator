@@ -221,6 +221,81 @@ export const CreateElementBody = zod.object({
 
 
 /**
+ * @summary List all elements across every project (and standalone)
+ */
+export const ListAllElementsResponseItem = zod.object({
+  "id": zod.number(),
+  "projectId": zod.number().nullish(),
+  "projectName": zod.string().nullish(),
+  "name": zod.string(),
+  "elementType": zod.string(),
+  "drawingNumber": zod.string().nullish(),
+  "revision": zod.string().optional(),
+  "concreteGrade": zod.string().optional(),
+  "cover": zod.number().optional(),
+  "dimensions": zod.object({
+  "length": zod.number().nullish(),
+  "width": zod.number().nullish(),
+  "height": zod.number().nullish(),
+  "thickness": zod.number().nullish(),
+  "internalDiameter": zod.number().nullish(),
+  "externalDiameter": zod.number().nullish(),
+  "wallThickness": zod.number().nullish(),
+  "internalWidth": zod.number().nullish(),
+  "internalHeight": zod.number().nullish(),
+  "topSlabThickness": zod.number().nullish(),
+  "bottomSlabThickness": zod.number().nullish(),
+  "hasPrestressing": zod.boolean().nullish(),
+  "jointType": zod.string().nullish()
+}).describe('Flexible dimension set depending on element type'),
+  "notes": zod.string().nullish(),
+  "steelWeight": zod.number().nullish(),
+  "concreteVolume": zod.number().nullish(),
+  "totalWeight": zod.number().nullish(),
+  "createdAt": zod.string(),
+  "updatedAt": zod.string()
+})
+export const ListAllElementsResponse = zod.array(ListAllElementsResponseItem)
+
+
+/**
+ * @summary Get platform settings (company branding & engineering defaults)
+ */
+export const GetSettingsResponse = zod.object({
+  "companyName": zod.string().nullish(),
+  "companyLogo": zod.string().nullish(),
+  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "defaultConcreteGrade": zod.string(),
+  "defaultCover": zod.number(),
+  "defaultSteelGrade": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Update platform settings
+ */
+export const UpdateSettingsBody = zod.object({
+  "companyName": zod.string().nullish(),
+  "companyLogo": zod.string().nullish(),
+  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']).optional(),
+  "defaultConcreteGrade": zod.string().optional(),
+  "defaultCover": zod.number().optional(),
+  "defaultSteelGrade": zod.string().optional()
+})
+
+export const UpdateSettingsResponse = zod.object({
+  "companyName": zod.string().nullish(),
+  "companyLogo": zod.string().nullish(),
+  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "defaultConcreteGrade": zod.string(),
+  "defaultCover": zod.number(),
+  "defaultSteelGrade": zod.string(),
+  "updatedAt": zod.string()
+})
+
+
+/**
  * @summary Get a precast element
  */
 export const GetElementParams = zod.object({

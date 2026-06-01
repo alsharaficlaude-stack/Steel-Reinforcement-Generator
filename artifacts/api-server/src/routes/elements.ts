@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { eq, sql } from "drizzle-orm";
-import { db, elementsTable, reinforcementTable, liftingDesignsTable, embeddedItemsTable } from "@workspace/db";
+import { db, elementsTable, projectsTable, reinforcementTable, liftingDesignsTable, embeddedItemsTable } from "@workspace/db";
 import {
   ListElementsParams,
   CreateElementParams,
@@ -123,6 +123,20 @@ router.post("/projects/:projectId/elements", async (req, res): Promise<void> => 
   }
 
   res.status(201).json(formatElement(element));
+});
+
+router.get("/elements", async (_req, res): Promise<void> => {
+  const rows = await db
+    .select({ element: elementsTable, projectName: projectsTable.name })
+    .from(elementsTable)
+    .leftJoin(projectsTable, eq(elementsTable.projectId, projectsTable.id))
+    .orderBy(sql`${elementsTable.createdAt} desc`);
+  res.json(
+    rows.map(({ element, projectName }) => ({
+      ...formatElement(element),
+      projectName: projectName ?? null,
+    })),
+  );
 });
 
 router.get("/elements/:elementId", async (req, res): Promise<void> => {

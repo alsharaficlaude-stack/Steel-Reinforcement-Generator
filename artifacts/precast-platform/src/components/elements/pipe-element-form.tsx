@@ -121,9 +121,10 @@ export interface PipeElementFormProps {
   onSubmit: (dimensions: Record<string, unknown>, meta: { name: string; drawingNumber?: string; concreteGrade: string; cover: number }) => void;
   isPending: boolean;
   onBack: () => void;
+  defaultConcreteGrade?: string;
 }
 
-export default function PipeElementForm({ elementType, onSubmit, isPending, onBack }: PipeElementFormProps) {
+export default function PipeElementForm({ elementType, onSubmit, isPending, onBack, defaultConcreteGrade }: PipeElementFormProps) {
   const isJacking = elementType === "jacking_pipe";
 
   const form = useForm<PipeFormValues>({
@@ -131,7 +132,7 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
     defaultValues: {
       name:               isJacking ? "Jacking Pipe" : "Reinforced Concrete Pipe",
       drawingNumber:      "",
-      concreteGrade:      "C40/50",
+      concreteGrade:      defaultConcreteGrade ?? "C40/50",
       revision:           "00",
       pipeType:           isJacking ? "jacking" : "rcp",
       pipeStandard:       isJacking ? "en_1916" : "bs_5911",
@@ -203,6 +204,13 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
     const stdCover = STANDARD_COVERS[pipeStandard]?.[pipeClass];
     if (stdCover) form.setValue("c1Cover", stdCover);
   }, [pipeStandard, pipeClass]);
+
+  // Prefill concrete grade from platform settings (only while untouched)
+  useEffect(() => {
+    if (!defaultConcreteGrade) return;
+    if (form.getFieldState("concreteGrade").isDirty) return;
+    form.setValue("concreteGrade", defaultConcreteGrade);
+  }, [defaultConcreteGrade, form]);
 
   // Reset pipe class when standard changes
   useEffect(() => {

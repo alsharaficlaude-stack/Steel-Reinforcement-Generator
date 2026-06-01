@@ -195,6 +195,51 @@ paths:
               schema:
                 $ref: "#/components/schemas/Element"
 
+  /elements:
+    get:
+      operationId: listAllElements
+      tags: [elements]
+      summary: List all elements across every project (and standalone)
+      responses:
+        "200":
+          description: Elements list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ElementWithProject"
+
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      summary: Get platform settings (company branding & engineering defaults)
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+    put:
+      operationId: updateSettings
+      tags: [settings]
+      summary: Update platform settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SettingsInput"
+      responses:
+        "200":
+          description: Updated settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Settings"
+
   /elements/{elementId}:
     get:
       operationId: getElement
@@ -881,6 +926,91 @@ components:
         - dimensions
         - createdAt
         - updatedAt
+
+    ElementWithProject:
+      type: object
+      properties:
+        id:
+          type: integer
+        projectId:
+          type: ["integer", "null"]
+        projectName:
+          type: ["string", "null"]
+        name:
+          type: string
+        elementType:
+          type: string
+        drawingNumber:
+          type: ["string", "null"]
+        revision:
+          type: string
+        concreteGrade:
+          type: string
+        cover:
+          type: number
+        dimensions:
+          $ref: "#/components/schemas/ElementDimensions"
+        notes:
+          type: ["string", "null"]
+        steelWeight:
+          type: ["number", "null"]
+        concreteVolume:
+          type: ["number", "null"]
+        totalWeight:
+          type: ["number", "null"]
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - id
+        - name
+        - elementType
+        - dimensions
+        - createdAt
+        - updatedAt
+
+    Settings:
+      type: object
+      properties:
+        companyName:
+          type: ["string", "null"]
+        companyLogo:
+          type: ["string", "null"]
+        defaultStandard:
+          type: string
+          enum: [BS8666, ACI318, Eurocode2]
+        defaultConcreteGrade:
+          type: string
+        defaultCover:
+          type: integer
+        defaultSteelGrade:
+          type: string
+        updatedAt:
+          type: string
+      required:
+        - defaultStandard
+        - defaultConcreteGrade
+        - defaultCover
+        - defaultSteelGrade
+        - updatedAt
+
+    SettingsInput:
+      type: object
+      properties:
+        companyName:
+          type: ["string", "null"]
+        companyLogo:
+          type: ["string", "null"]
+        defaultStandard:
+          type: string
+          enum: [BS8666, ACI318, Eurocode2]
+        defaultConcreteGrade:
+          type: string
+        defaultCover:
+          type: integer
+        defaultSteelGrade:
+          type: string
 
     ElementDimensions:
       type: object

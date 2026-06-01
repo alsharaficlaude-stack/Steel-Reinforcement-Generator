@@ -2,9 +2,9 @@ import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useParams, Link } from "wouter";
 import {
   useGetTransportPlan, useUpdateTransportPlan, useAutoArrangeTransportPlan,
-  useListElements, getGetTransportPlanQueryKey, getListElementsQueryKey,
+  useListAllElements, getGetTransportPlanQueryKey, getListAllElementsQueryKey,
 } from "@workspace/api-client-react";
-import type { Element } from "@workspace/api-client-react";
+import type { ElementWithProject } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -58,7 +58,7 @@ type DragState = {
   eWid: number;
 };
 
-function extractDims(el: Element): { length: number; width: number; height: number; weightTonnes: number } {
+function extractDims(el: ElementWithProject): { length: number; width: number; height: number; weightTonnes: number } {
   const d = (el.dimensions as Record<string, number | undefined>) ?? {};
   const mm = (v?: number, fb = 500) => (v ?? fb) / 1000;
   const wt = (el.totalWeight ?? 0) / 1000;
@@ -122,10 +122,21 @@ export default function TransportViewer() {
 
   const trailer = useMemo(() => plan?.trailerConfig as TrailerConfig | undefined, [plan]);
 
-  const projectId = plan?.projectId ?? null;
-  const { data: elements } = useListElements(projectId ?? 0, {
-    query: { queryKey: getListElementsQueryKey(projectId ?? 0), enabled: !!projectId },
+  const { data: elements } = useListAllElements({
+    query: { queryKey: getListAllElementsQueryKey() },
   });
+  const [paletteSearch, setPaletteSearch] = useState("");
+
+  const filteredElements = useMemo(() => {
+    if (!elements) return [];
+    const q = paletteSearch.trim().toLowerCase();
+    if (!q) return elements;
+    return elements.filter((el) =>
+      el.name.toLowerCase().includes(q) ||
+      el.elementType.toLowerCase().includes(q) ||
+      (el.projectName ?? "").toLowerCase().includes(q)
+    );
+  }, [elements, paletteSearch]);
 
   const save = useCallback((pts: PlacedElement[]) => {
     if (!plan || !trailer) return;
@@ -161,7 +172,7 @@ export default function TransportViewer() {
     });
   }, [scheduleSave]);
 
-  const addElement = useCallback((el: Element) => {
+  const addElement = useCallback((el: ElementWithProject) => {
     if (!trailer) return;
     const dims = extractDims(el);
     const ci = colorIndex % ELEMENT_COLORS.length;
@@ -348,20 +359,30 @@ export default function TransportViewer() {
       <div className="flex flex-1 overflow-hidden">
         {/* Left panel — element palette */}
         <div className="w-64 flex-shrink-0 border-r border-border flex flex-col bg-card overflow-hidden">
-          <div className="px-3 py-2.5 border-b border-border">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Element Palette</p>
-            <p className="text-xs text-muted-foreground mt-0.5">{placements.length} placed</p>
+          <div className="px-3 py-2.5 border-b border-border space-y-2">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Element Palette</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {filteredElements.length} of {elements?.length ?? 0} elements · {placements.length} placed
+              </p>
+            </div>
+            <Input
+              placeholder="Search name, type or project…"
+              className="h-7 text-xs"
+              value={paletteSearch}
+              onChange={(e) => setPaletteSearch(e.target.value)}
+            />
           </div>
           <ScrollArea className="flex-1">
             <div className="p-2 space-y-1.5">
-              {!projectId ? (
+              {!elements?.length ? (
                 <div className="text-xs text-muted-foreground p-3 text-center rounded-md border border-dashed border-border">
-                  No project linked — edit plan to link a project
+                  No elements yet — create elements to load them here
                 </div>
-              ) : !elements?.length ? (
-                <div className="text-xs text-muted-foreground p-3 text-center">No elements in project</div>
+              ) : !filteredElements.length ? (
+                <div className="text-xs text-muted-foreground p-3 text-center">No elements match your search</div>
               ) : (
-                elements.map((el) => {
+                filteredElements.map((el) => {
                   const dims = extractDims(el);
                   return (
                     <div key={el.id} className="flex items-start gap-2 p-2 rounded-md hover:bg-accent/50 transition-colors group">
@@ -369,6 +390,9 @@ export default function TransportViewer() {
                         <p className="text-xs font-medium truncate">{el.name}</p>
                         <p className="text-xs text-muted-foreground">
                           {dims.length.toFixed(2)}×{dims.width.toFixed(2)}×{dims.height.toFixed(2)}m · {dims.weightTonnes.toFixed(1)}t
+                        </p>
+                        <p className="text-[10px] text-muted-foreground/70 truncate mt-0.5">
+                          {el.projectName ?? "Standalone"}
                         </p>
                       </div>
                       <Button

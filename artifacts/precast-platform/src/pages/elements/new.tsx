@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useParams } from "wouter";
-import { useCreateElement, ElementInputElementType } from "@workspace/api-client-react";
+import { useCreateElement, useGetSettings, getGetSettingsQueryKey, ElementInputElementType } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -108,6 +108,9 @@ export default function ElementNew() {
   const [selectedType, setSelectedType] = useState<ElementInputElementType | null>(null);
 
   const createElement = useCreateElement();
+  const { data: settings } = useGetSettings({
+    query: { queryKey: getGetSettingsQueryKey() },
+  });
 
   const isPipeType = selectedType === "pipe" || selectedType === "jacking_pipe";
 
@@ -116,6 +119,19 @@ export default function ElementNew() {
     resolver: zodResolver(geometrySchema),
     defaultValues: { name: "", drawingNumber: "", concreteGrade: "C40/50", cover: 40, dimensions: {} },
   });
+
+  // Prefill engineering defaults from platform settings (only while untouched)
+  useEffect(() => {
+    if (!settings) return;
+    if (form.formState.isDirty) return;
+    form.reset({
+      name: "",
+      drawingNumber: "",
+      concreteGrade: settings.defaultConcreteGrade,
+      cover: settings.defaultCover,
+      dimensions: {},
+    });
+  }, [settings, form]);
 
   const onGenericSubmit = (data: GeometryValues) => {
     if (!selectedType) return;
@@ -228,6 +244,7 @@ export default function ElementNew() {
                 onSubmit={onPipeSubmit}
                 isPending={createElement.isPending}
                 onBack={() => setStep(1)}
+                defaultConcreteGrade={settings?.defaultConcreteGrade}
               />
             </Card>
           ) : (

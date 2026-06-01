@@ -1,4 +1,5 @@
-import { useCreateProject } from "@workspace/api-client-react";
+import { useEffect } from "react";
+import { useCreateProject, useGetSettings, getGetSettingsQueryKey } from "@workspace/api-client-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -35,6 +36,9 @@ export default function ProjectNew() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const createProject = useCreateProject();
+  const { data: settings } = useGetSettings({
+    query: { queryKey: getGetSettingsQueryKey() },
+  });
 
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
@@ -47,6 +51,13 @@ export default function ProjectNew() {
       concreteStandard: "BS8666",
     },
   });
+
+  // Prefill design standard from platform settings (only while untouched)
+  useEffect(() => {
+    if (!settings) return;
+    if (form.formState.isDirty) return;
+    form.setValue("concreteStandard", settings.defaultStandard);
+  }, [settings, form]);
 
   function onSubmit(data: FormValues) {
     createProject.mutate(

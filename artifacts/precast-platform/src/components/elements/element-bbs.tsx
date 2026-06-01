@@ -1,4 +1,4 @@
-import { Element, useGetBBS, useGenerateBBS, getGetBBSQueryKey } from "@workspace/api-client-react";
+import { Element, useGetBBS, useGenerateBBS, getGetBBSQueryKey, useGetSettings, getGetSettingsQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -16,6 +16,9 @@ export default function ElementBBS({ element }: Props) {
     query: { enabled: !!element.id, queryKey: getGetBBSQueryKey(element.id) }
   });
   
+  const { data: settings } = useGetSettings({
+    query: { queryKey: getGetSettingsQueryKey() },
+  });
   const generateBBS = useGenerateBBS();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -113,9 +116,16 @@ export default function ElementBBS({ element }: Props) {
   return (
     <Card className="h-full flex flex-col bg-card border-border shadow-sm overflow-hidden">
       <CardHeader className="flex flex-row items-center justify-between border-b border-border bg-muted/20">
-        <div>
-          <CardTitle className="text-lg">Bar Bending Schedule</CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">Ref: BS 8666:2020</p>
+        <div className="flex items-center gap-3">
+          {settings?.companyLogo && (
+            <img src={settings.companyLogo} alt="Company logo" className="h-9 w-9 object-contain rounded-sm border border-border bg-background" />
+          )}
+          <div>
+            <CardTitle className="text-lg">Bar Bending Schedule</CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              {settings?.companyName ? `${settings.companyName} · ` : ""}Ref: BS 8666:2020
+            </p>
+          </div>
         </div>
         <div className="flex space-x-2">
           <Button variant="outline" size="sm" onClick={handleGenerate} disabled={generateBBS.isPending}>

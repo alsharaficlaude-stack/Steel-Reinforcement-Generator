@@ -186,6 +186,73 @@ export interface Element {
   updatedAt: string;
 }
 
+export interface ElementWithProject {
+  id: number;
+  /** @nullable */
+  projectId?: number | null;
+  /** @nullable */
+  projectName?: string | null;
+  name: string;
+  elementType: string;
+  /** @nullable */
+  drawingNumber?: string | null;
+  revision?: string;
+  concreteGrade?: string;
+  cover?: number;
+  dimensions: ElementDimensions;
+  /** @nullable */
+  notes?: string | null;
+  /** @nullable */
+  steelWeight?: number | null;
+  /** @nullable */
+  concreteVolume?: number | null;
+  /** @nullable */
+  totalWeight?: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SettingsDefaultStandard = typeof SettingsDefaultStandard[keyof typeof SettingsDefaultStandard];
+
+
+export const SettingsDefaultStandard = {
+  BS8666: 'BS8666',
+  ACI318: 'ACI318',
+  Eurocode2: 'Eurocode2',
+} as const;
+
+export interface Settings {
+  /** @nullable */
+  companyName?: string | null;
+  /** @nullable */
+  companyLogo?: string | null;
+  defaultStandard: SettingsDefaultStandard;
+  defaultConcreteGrade: string;
+  defaultCover: number;
+  defaultSteelGrade: string;
+  updatedAt: string;
+}
+
+export type SettingsInputDefaultStandard = typeof SettingsInputDefaultStandard[keyof typeof SettingsInputDefaultStandard];
+
+
+export const SettingsInputDefaultStandard = {
+  BS8666: 'BS8666',
+  ACI318: 'ACI318',
+  Eurocode2: 'Eurocode2',
+} as const;
+
+export interface SettingsInput {
+  /** @nullable */
+  companyName?: string | null;
+  /** @nullable */
+  companyLogo?: string | null;
+  defaultStandard?: SettingsInputDefaultStandard;
+  defaultConcreteGrade?: string;
+  defaultCover?: number;
+  defaultSteelGrade?: string;
+}
+
 export type ElementInputElementType = typeof ElementInputElementType[keyof typeof ElementInputElementType];
 
 
