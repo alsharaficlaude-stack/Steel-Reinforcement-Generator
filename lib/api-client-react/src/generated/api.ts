@@ -24,9 +24,13 @@ import type {
   AIParsedResult,
   AIReinforcementRequest,
   AIReinforcementResult,
+  AnalyseDrawingBody,
+  ApproveDrawingInput,
+  ApproveDrawingResult,
   AutoArrangeResult,
   BBSResult,
   DashboardStats,
+  DrawingAnalysisResult,
   Element,
   ElementInput,
   ElementUpdate,
@@ -1900,6 +1904,150 @@ export const useAiParseElement = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAiParseElementMutationOptions(options));
+    }
+
+export const getAnalyseDrawingUrl = () => {
+
+
+
+
+  return `/api/drawing-recognition/analyse`
+}
+
+/**
+ * @summary Upload an engineering drawing for AI analysis
+ */
+export const analyseDrawing = async (analyseDrawingBody: AnalyseDrawingBody, options?: RequestInit): Promise<DrawingAnalysisResult> => {
+    const formData = new FormData();
+formData.append(`file`, analyseDrawingBody.file);
+
+  return customFetch<DrawingAnalysisResult>(getAnalyseDrawingUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body:
+      formData,
+  }
+);}
+
+
+
+
+export const getAnalyseDrawingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyseDrawing>>, TError,{data: BodyType<AnalyseDrawingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof analyseDrawing>>, TError,{data: BodyType<AnalyseDrawingBody>}, TContext> => {
+
+const mutationKey = ['analyseDrawing'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof analyseDrawing>>, {data: BodyType<AnalyseDrawingBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  analyseDrawing(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AnalyseDrawingMutationResult = NonNullable<Awaited<ReturnType<typeof analyseDrawing>>>
+    export type AnalyseDrawingMutationBody = BodyType<AnalyseDrawingBody>
+    export type AnalyseDrawingMutationError = ErrorType<void>
+
+    /**
+ * @summary Upload an engineering drawing for AI analysis
+ */
+export const useAnalyseDrawing = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof analyseDrawing>>, TError,{data: BodyType<AnalyseDrawingBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof analyseDrawing>>,
+        TError,
+        {data: BodyType<AnalyseDrawingBody>},
+        TContext
+      > => {
+      return useMutation(getAnalyseDrawingMutationOptions(options));
+    }
+
+export const getApproveDrawingUrl = () => {
+
+
+
+
+  return `/api/drawing-recognition/approve`
+}
+
+/**
+ * @summary Approve extracted drawing data and create element records
+ */
+export const approveDrawing = async (approveDrawingInput: ApproveDrawingInput, options?: RequestInit): Promise<ApproveDrawingResult> => {
+
+  return customFetch<ApproveDrawingResult>(getApproveDrawingUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      approveDrawingInput,)
+  }
+);}
+
+
+
+
+export const getApproveDrawingMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDrawing>>, TError,{data: BodyType<ApproveDrawingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveDrawing>>, TError,{data: BodyType<ApproveDrawingInput>}, TContext> => {
+
+const mutationKey = ['approveDrawing'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveDrawing>>, {data: BodyType<ApproveDrawingInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  approveDrawing(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveDrawingMutationResult = NonNullable<Awaited<ReturnType<typeof approveDrawing>>>
+    export type ApproveDrawingMutationBody = BodyType<ApproveDrawingInput>
+    export type ApproveDrawingMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Approve extracted drawing data and create element records
+ */
+export const useApproveDrawing = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveDrawing>>, TError,{data: BodyType<ApproveDrawingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveDrawing>>,
+        TError,
+        {data: BodyType<ApproveDrawingInput>},
+        TContext
+      > => {
+      return useMutation(getApproveDrawingMutationOptions(options));
     }
 
 export const getAiSuggestReinforcementUrl = () => {

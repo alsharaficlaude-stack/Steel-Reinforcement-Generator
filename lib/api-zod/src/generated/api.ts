@@ -726,6 +726,79 @@ export const AiParseElementResponse = zod.object({
 
 
 /**
+ * @summary Upload an engineering drawing for AI analysis
+ */
+export const AnalyseDrawingBody = zod.object({
+  "file": zod.instanceof(File)
+})
+
+export const AnalyseDrawingResponse = zod.object({
+  "aiAnalyzed": zod.boolean().describe('true if GPT-4o vision was used, false if rule-based fallback'),
+  "fileName": zod.string(),
+  "fileType": zod.string(),
+  "elementType": zod.string().nullish(),
+  "elementName": zod.string().nullish(),
+  "drawingNumber": zod.string().nullish(),
+  "concreteGrade": zod.string().nullish(),
+  "cover": zod.number().nullish(),
+  "dimensions": zod.record(zod.string(), zod.unknown()).nullish(),
+  "reinforcementBars": zod.array(zod.object({
+  "barType": zod.string(),
+  "barMark": zod.string().optional(),
+  "diameter": zod.number(),
+  "quantity": zod.number(),
+  "shapeCode": zod.string().optional(),
+  "lengthA": zod.number().optional(),
+  "lengthB": zod.number().optional(),
+  "lengthC": zod.number().optional(),
+  "spacing": zod.number().optional(),
+  "confidence": zod.number().describe('0-1 confidence score')
+})),
+  "embeddedItems": zod.array(zod.object({
+  "itemType": zod.string(),
+  "description": zod.string().optional(),
+  "quantity": zod.number(),
+  "confidence": zod.number()
+})),
+  "overallConfidence": zod.number().describe('0-1 overall confidence for this extraction'),
+  "missingFields": zod.array(zod.string()).describe('Field names that could not be extracted'),
+  "rawText": zod.string().nullish().describe('Raw text extracted from the drawing (for debugging)')
+})
+
+
+/**
+ * @summary Approve extracted drawing data and create element records
+ */
+export const ApproveDrawingBody = zod.object({
+  "projectId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "drawingNumber": zod.string().nullish(),
+  "concreteGrade": zod.string(),
+  "cover": zod.number(),
+  "dimensions": zod.record(zod.string(), zod.unknown()),
+  "reinforcementBars": zod.array(zod.object({
+  "barType": zod.string(),
+  "barMark": zod.string().optional(),
+  "diameter": zod.number(),
+  "quantity": zod.number(),
+  "shapeCode": zod.string().optional(),
+  "lengthA": zod.number().optional(),
+  "lengthB": zod.number().optional(),
+  "lengthC": zod.number().optional(),
+  "spacing": zod.number().optional(),
+  "confidence": zod.number().describe('0-1 confidence score')
+})).optional(),
+  "embeddedItems": zod.array(zod.object({
+  "itemType": zod.string(),
+  "description": zod.string().optional(),
+  "quantity": zod.number(),
+  "confidence": zod.number()
+})).optional()
+})
+
+
+/**
  * @summary AI-suggested reinforcement for an element
  */
 export const AiSuggestReinforcementBody = zod.object({

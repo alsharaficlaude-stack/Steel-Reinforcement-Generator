@@ -29,6 +29,8 @@ tags:
     description: Dashboard and analytics
   - name: transport
     description: Trailer loading and transportation planning
+  - name: drawing-recognition
+    description: AI-powered engineering drawing recognition
 
 paths:
   /healthz:
@@ -513,6 +515,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AIParsedResult"
+
+  # ─── Drawing Recognition ────────────────────────────────────────────────────
+  /drawing-recognition/analyse:
+    post:
+      operationId: analyseDrawing
+      tags: [drawing-recognition]
+      summary: Upload an engineering drawing for AI analysis
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required: [file]
+      responses:
+        "200":
+          description: Extracted element data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DrawingAnalysisResult"
+        "400":
+          description: Invalid file
+
+  /drawing-recognition/approve:
+    post:
+      operationId: approveDrawing
+      tags: [drawing-recognition]
+      summary: Approve extracted drawing data and create element records
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveDrawingInput"
+      responses:
+        "201":
+          description: Element created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApproveDrawingResult"
 
   /ai/suggest-reinforcement:
     post:
@@ -1538,3 +1586,136 @@ components:
         message:
           type: string
       required: [placements, utilizationPct, message]
+
+    # ─── Drawing Recognition ────────────────────────────────────────
+    ExtractedBar:
+      type: object
+      properties:
+        barType:
+          type: string
+        barMark:
+          type: string
+        diameter:
+          type: number
+        quantity:
+          type: integer
+        shapeCode:
+          type: string
+        lengthA:
+          type: number
+        lengthB:
+          type: number
+        lengthC:
+          type: number
+        spacing:
+          type: number
+        confidence:
+          type: number
+          description: 0-1 confidence score
+      required: [barType, diameter, quantity, confidence]
+
+    ExtractedEmbeddedItem:
+      type: object
+      properties:
+        itemType:
+          type: string
+        description:
+          type: string
+        quantity:
+          type: integer
+        confidence:
+          type: number
+      required: [itemType, quantity, confidence]
+
+    DrawingAnalysisResult:
+      type: object
+      properties:
+        aiAnalyzed:
+          type: boolean
+          description: true if GPT-4o vision was used, false if rule-based fallback
+        fileName:
+          type: string
+        fileType:
+          type: string
+        elementType:
+          type: string
+          nullable: true
+        elementName:
+          type: string
+          nullable: true
+        drawingNumber:
+          type: string
+          nullable: true
+        concreteGrade:
+          type: string
+          nullable: true
+        cover:
+          type: number
+          nullable: true
+        dimensions:
+          type: object
+          nullable: true
+          additionalProperties: true
+        reinforcementBars:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedBar"
+        embeddedItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedEmbeddedItem"
+        overallConfidence:
+          type: number
+          description: 0-1 overall confidence for this extraction
+        missingFields:
+          type: array
+          items:
+            type: string
+          description: Field names that could not be extracted
+        rawText:
+          type: string
+          nullable: true
+          description: Raw text extracted from the drawing (for debugging)
+      required: [aiAnalyzed, fileName, fileType, reinforcementBars, embeddedItems, overallConfidence, missingFields]
+
+    ApproveDrawingInput:
+      type: object
+      properties:
+        projectId:
+          type: integer
+        elementName:
+          type: string
+        elementType:
+          type: string
+        drawingNumber:
+          type: string
+          nullable: true
+        concreteGrade:
+          type: string
+        cover:
+          type: number
+        dimensions:
+          type: object
+          additionalProperties: true
+        reinforcementBars:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedBar"
+        embeddedItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ExtractedEmbeddedItem"
+      required: [projectId, elementName, elementType, concreteGrade, cover, dimensions]
+
+    ApproveDrawingResult:
+      type: object
+      properties:
+        elementId:
+          type: integer
+        reinforcementCount:
+          type: integer
+        embeddedItemCount:
+          type: integer
+        message:
+          type: string
+      required: [elementId, reinforcementCount, embeddedItemCount, message]

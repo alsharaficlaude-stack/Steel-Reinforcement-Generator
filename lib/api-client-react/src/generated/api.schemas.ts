@@ -631,3 +631,72 @@ export interface AutoArrangeResult {
   message: string;
 }
 
+export interface ExtractedBar {
+  barType: string;
+  barMark?: string;
+  diameter: number;
+  quantity: number;
+  shapeCode?: string;
+  lengthA?: number;
+  lengthB?: number;
+  lengthC?: number;
+  spacing?: number;
+  /** 0-1 confidence score */
+  confidence: number;
+}
+
+export interface ExtractedEmbeddedItem {
+  itemType: string;
+  description?: string;
+  quantity: number;
+  confidence: number;
+}
+
+export type DrawingAnalysisResultDimensions = { [key: string]: unknown } | null;
+
+export interface DrawingAnalysisResult {
+  /** true if GPT-4o vision was used, false if rule-based fallback */
+  aiAnalyzed: boolean;
+  fileName: string;
+  fileType: string;
+  elementType?: string | null;
+  elementName?: string | null;
+  drawingNumber?: string | null;
+  concreteGrade?: string | null;
+  cover?: number | null;
+  dimensions?: DrawingAnalysisResultDimensions;
+  reinforcementBars: ExtractedBar[];
+  embeddedItems: ExtractedEmbeddedItem[];
+  /** 0-1 overall confidence for this extraction */
+  overallConfidence: number;
+  /** Field names that could not be extracted */
+  missingFields: string[];
+  /** Raw text extracted from the drawing (for debugging) */
+  rawText?: string | null;
+}
+
+export type ApproveDrawingInputDimensions = { [key: string]: unknown };
+
+export interface ApproveDrawingInput {
+  projectId: number;
+  elementName: string;
+  elementType: string;
+  drawingNumber?: string | null;
+  concreteGrade: string;
+  cover: number;
+  dimensions: ApproveDrawingInputDimensions;
+  reinforcementBars?: ExtractedBar[];
+  embeddedItems?: ExtractedEmbeddedItem[];
+}
+
+export interface ApproveDrawingResult {
+  elementId: number;
+  reinforcementCount: number;
+  embeddedItemCount: number;
+  message: string;
+}
+
+export type AnalyseDrawingBody = {
+  file: Blob;
+};
+

@@ -8,6 +8,7 @@ import ElementDetail from "@/pages/elements/detail";
 import TransportList from "@/pages/transport/index";
 import TransportNew from "@/pages/transport/new";
 import TransportViewer from "@/pages/transport/viewer";
+import DrawingRecognition from "@/pages/drawing-recognition/index";
 import { Switch, Route, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -37,6 +38,7 @@ function Router() {
         <Route path="/transport" component={TransportList} />
         <Route path="/transport/new" component={TransportNew} />
         <Route path="/transport/:planId" component={TransportViewer} />
+        <Route path="/drawing-recognition" component={DrawingRecognition} />
         <Route component={NotFound} />
       </Switch>
     </AppLayout>
