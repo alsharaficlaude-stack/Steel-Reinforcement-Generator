@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { createRequire } from "module";
+import { ApproveDrawingBody } from "@workspace/api-zod";
 const _require = createRequire(import.meta.url);
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pdfParse = _require("pdf-parse") as (b: Buffer) => Promise<{ text: string }>;
@@ -10,29 +11,14 @@ import { calcBar } from "../utils/engineering.js";
 
 const router = Router();
 
-// ─── File upload — accept supported + unsupported (handle unsupported in route) ──
+// ─── File upload ──────────────────────────────────────────────────────────────
 
 const UNSUPPORTED_EXTENSIONS = [".dwg", ".dxf", ".ifc", ".rvt"];
-const SUPPORTED_MIMES = [
-  "image/png", "image/jpeg", "image/jpg", "image/tiff",
-  "image/gif", "application/pdf",
-  // Allow unknown/octet-stream so DWG/DXF/IFC pass through with a graceful 422
-  "application/octet-stream", "application/acad", "application/x-dwg",
-  "application/x-dxf", "model/vnd.dwg",
-];
 
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (_req, file, cb) => {
-    const ext = ("." + file.originalname.split(".").pop()!.toLowerCase()) as string;
-    if (UNSUPPORTED_EXTENSIONS.includes(ext)) { cb(null, true); return; }
-    if (SUPPORTED_MIMES.includes(file.mimetype) || file.mimetype.startsWith("image/")) {
-      cb(null, true);
-    } else {
-      cb(null, true); // pass through; route returns 422 for truly unsupported types
-    }
-  },
+  fileFilter: (_req, _file, cb) => cb(null, true), // accept all; route handles 422
 });
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -44,12 +30,7 @@ interface ExtractedBar {
   quantity: number;
   shapeCode?: string;
   dimensionA?: number;
-  dimensionB?: number;
-  dimensionC?: number;
   spacing?: number;
-  bendingLength?: number;
-  location?: string;
-  grade?: string;
   confidence: number;
 }
 
@@ -104,12 +85,13 @@ function computeConcreteVolume(dims: Record<string, number>, elementType: string
   return l * w * h;
 }
 
-// ─── Rule-based extractor ────────────────────────────────────────────────────
+// ─── Rule-based extractor ─────────────────────────────────────────────────────
 
 function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
   const t = text.toUpperCase();
+  const nameUpper = fileName.toUpperCase();
 
-  // Element type
+  // Element type — check in order of specificity
   const TYPE_PATTERNS: [string, string][] = [
     ["HOLLOW CORE", "hollow_core_slab"], ["DOUBLE TEE", "double_tee"],
     ["WALL PANEL", "wall_panel"], ["SANDWICH", "sandwich_panel"],
@@ -120,15 +102,13 @@ function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
     ["BEAM", "beam"], ["COLUMN", "column"], ["SLAB", "slab"],
     ["PILE", "pile"], ["PIPE", "pipe"],
   ];
-  // Check filename too
-  const nameUpper = fileName.toUpperCase();
   let elementType: string | null = null;
   for (const [pattern, type] of TYPE_PATTERNS) {
     if (t.includes(pattern) || nameUpper.includes(pattern)) { elementType = type; break; }
   }
   const elementTypeConfidence = elementType ? 0.75 : 0.0;
 
-  // Element name
+  // Element name / mark
   const nameMatch = text.match(/(?:ELEMENT\s+NAME|MARK)[:\s]+([A-Z0-9-]+)/i)
     ?? text.match(/^([A-Z]{1,3}-\d{1,4})\b/im);
   const elementName = nameMatch?.[1] ?? null;
@@ -141,22 +121,26 @@ function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
   // Concrete grade
   const gradeMatch = text.match(/C\s?(\d{2,3})\s*\/\s*(\d{2,3})/i)
     ?? text.match(/(?:GRADE|GRADE:?)\s*(C?\d{2,3})/i);
-  const concreteGrade = gradeMatch ? `C${gradeMatch[1]}/${gradeMatch[2] ?? (parseInt(gradeMatch[1]) + 5)}` : null;
+  const concreteGrade = gradeMatch
+    ? `C${gradeMatch[1]}/${gradeMatch[2] ?? (parseInt(gradeMatch[1]) + 5)}`
+    : null;
   const concreteGradeConfidence = concreteGrade ? 0.80 : 0.0;
 
-  // Cover
+  // Nominal cover
   const coverMatch = text.match(/(?:COVER|CLR|NOMINAL COVER)[:\s=]+(\d+)\s*(?:mm)?/i)
     ?? text.match(/(\d+)\s*mm\s+COVER/i);
   const cover = coverMatch ? parseInt(coverMatch[1]) : null;
   const coverConfidence = cover !== null ? 0.80 : 0.0;
 
   // Exposure class
-  const exposureMatch = text.match(/(?:EXPOSURE|XC|XD|XS|XF|XA)\s*([A-Z0-9]+)/i);
-  const exposureClass = exposureMatch ? exposureMatch[0].trim() : null;
+  const exposureMatch = text.match(/\bX[CDSFA]\s*\d(?:\/X[CDSFA]\s*\d)*/i);
+  const exposureClass = exposureMatch ? exposureMatch[0].trim().toUpperCase() : null;
   const exposureClassConfidence = exposureClass ? 0.70 : 0.0;
 
-  // Dimensions (mm values)
-  const numPairs = [...text.matchAll(/(\d{3,5})\s*(?:×|x|X|by)\s*(\d{3,5})(?:\s*(?:×|x|X|by)\s*(\d{3,5}))?/g)];
+  // Dimensions — look for AxB or AxBxC patterns (mm values)
+  const numPairs = [
+    ...text.matchAll(/(\d{3,5})\s*(?:×|x|X|by)\s*(\d{3,5})(?:\s*(?:×|x|X|by)\s*(\d{3,5}))?/g),
+  ];
   let dimensions: Record<string, number> | null = null;
   let dimensionConfidence: Record<string, number> | null = null;
   if (numPairs.length > 0) {
@@ -171,7 +155,7 @@ function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
     }
   }
 
-  // Bars — patterns like "16T12", "H16@200", "R10-200", "8Y20"
+  // Reinforcement bars — patterns like "4T20@200", "H16@200", "8Y12"
   const barPattern = /(\d+)\s*[THYRBM]\s*(\d+)\s*(?:@|-)(\d+)/gi;
   const barPattern2 = /(\d+)\s*[THYRBM]\s*(\d+)/gi;
   const bars: ExtractedBar[] = [];
@@ -209,7 +193,7 @@ function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
     }
   }
 
-  // Lifting anchors from text
+  // Lifting anchors
   const anchors: ExtractedLiftingAnchor[] = [];
   const ANCHOR_PATTERNS: [RegExp, string][] = [
     [/(\d+)\s*(?:NO|NR|No|NOS)?\.?\s*LIFTING\s*ANCHOR/gi, "Lifting Anchor"],
@@ -238,15 +222,16 @@ function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
     }
   }
 
-  // Missing fields
+  // Missing fields + recommended actions
   const missingFields: string[] = [];
   if (!elementType) missingFields.push("elementType");
   if (!concreteGrade) missingFields.push("concreteGrade");
   if (cover === null) missingFields.push("cover");
   if (!dimensions) missingFields.push("dimensions");
 
-  // Recommended actions
-  const recommendedActions: string[] = missingFields.map(f => `Please provide ${f} manually`);
+  const recommendedActions: string[] = missingFields.map(
+    (f) => `Please provide ${f} manually`
+  );
   if (bars.length === 0) recommendedActions.push("No reinforcement bars detected — add bars manually");
   if (anchors.length === 0) recommendedActions.push("No lifting anchors detected — verify lifting requirements");
 
@@ -272,115 +257,7 @@ function ruleBasedExtract(text: string, fileName: string): AnalysisPayload {
     overallConfidence: Math.max(0.1, Math.min(0.99, confidence)),
     missingFields,
     recommendedActions,
-    rawText: text.slice(0, 500) || null,
-  };
-}
-
-// ─── GPT-4o vision / text extractor ──────────────────────────────────────────
-
-async function gptExtract(
-  content: { type: "image"; buffer: Buffer; mimeType: string } | { type: "text"; text: string },
-  fileName: string
-): Promise<AnalysisPayload> {
-  const { default: OpenAI } = await import("openai");
-  const client = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-
-  const systemPrompt = `You are an expert precast concrete structural engineer.
-Analyse the supplied engineering drawing and extract all available information.
-Return ONLY valid JSON with this exact structure (all values in mm for lengths, kN for forces):
-{
-  "elementType": "beam|column|slab|hollow_core_slab|double_tee|wall_panel|sandwich_panel|staircase|pile|pipe|jacking_pipe|box_culvert|manhole_ring|manhole_base|u_drain|l_wall|tunnel_segment|custom|null",
-  "elementTypeConfidence": 0.0_to_1.0,
-  "elementName": "string or null",
-  "drawingNumber": "string or null",
-  "concreteGrade": "e.g. C40/50 or null",
-  "concreteGradeConfidence": 0.0_to_1.0,
-  "cover": number_mm_or_null,
-  "coverConfidence": 0.0_to_1.0,
-  "exposureClass": "e.g. XC3/XD1 or null",
-  "exposureClassConfidence": 0.0_to_1.0,
-  "dimensions": {"length": mm, "width": mm, "height": mm} or null,
-  "dimensionConfidence": {"length": 0.9, "width": 0.8, "height": 0.7} or null,
-  "reinforcementBars": [
-    {"barType":"main|stirrup|distribution|link|circular|mesh","barMark":"A","diameter":16,"quantity":4,"shapeCode":"00","dimensionA":5800,"spacing":null,"bendingLength":null,"location":"bottom","grade":"B500B","confidence":0.9}
-  ],
-  "liftingAnchors": [
-    {"anchorType":"Cast-in Lifting Anchor","capacity":5.0,"quantity":4,"confidence":0.85}
-  ],
-  "embeddedItems": [
-    {"itemType":"ferrule|threaded_insert|cast_in_plate|loop_tie|other","description":"M16 Ferrule","quantity":4,"confidence":0.8}
-  ],
-  "drawingNotes": "string or null",
-  "overallConfidence": 0.0_to_1.0,
-  "missingFields": ["cover", "exposureClass"],
-  "recommendedActions": ["Please provide cover manually", "Verify lifting anchor capacity with supplier"]
-}
-Only include reinforcement entries where bars are actually detected. All confidence scores: 0 if absent, 1.0 if perfectly clear.`;
-
-  const messages: Parameters<typeof client.chat.completions.create>[0]["messages"] =
-    content.type === "image"
-      ? [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: `Analyse this engineering drawing: ${fileName}` },
-              {
-                type: "image_url",
-                image_url: {
-                  url: `data:${content.mimeType};base64,${content.buffer.toString("base64")}`,
-                  detail: "high",
-                },
-              },
-            ],
-          },
-        ]
-      : [
-          { role: "system", content: systemPrompt },
-          {
-            role: "user",
-            content: `Analyse this engineering drawing text extracted from PDF:\nFile: ${fileName}\n\n${content.text}`,
-          },
-        ];
-
-  const response = await client.chat.completions.create({
-    model: "gpt-4o",
-    max_tokens: 2500,
-    messages,
-    response_format: { type: "json_object" },
-  });
-
-  const raw = response.choices[0]?.message?.content ?? "{}";
-  const parsed = JSON.parse(raw) as Partial<AnalysisPayload>;
-
-  // Normalise — fill in missing top-level keys with safe defaults
-  return {
-    elementType: parsed.elementType ?? null,
-    elementTypeConfidence: parsed.elementTypeConfidence ?? 0,
-    elementName: parsed.elementName ?? null,
-    drawingNumber: parsed.drawingNumber ?? null,
-    concreteGrade: parsed.concreteGrade ?? null,
-    concreteGradeConfidence: parsed.concreteGradeConfidence ?? 0,
-    cover: parsed.cover ?? null,
-    coverConfidence: parsed.coverConfidence ?? 0,
-    exposureClass: parsed.exposureClass ?? null,
-    exposureClassConfidence: parsed.exposureClassConfidence ?? 0,
-    dimensions: parsed.dimensions ?? null,
-    dimensionConfidence: parsed.dimensionConfidence ?? null,
-    reinforcementBars: (parsed.reinforcementBars ?? []).map((b, i) => ({
-      ...b,
-      barMark: b.barMark || String.fromCharCode(65 + i),
-    })),
-    liftingAnchors: parsed.liftingAnchors ?? [],
-    embeddedItems: (parsed.embeddedItems ?? []).map(e => ({
-      ...e,
-      description: e.description || e.itemType,
-    })),
-    drawingNotes: parsed.drawingNotes ?? null,
-    overallConfidence: parsed.overallConfidence ?? 0,
-    missingFields: parsed.missingFields ?? [],
-    recommendedActions: parsed.recommendedActions ?? [],
-    rawText: null,
+    rawText: text ? text.slice(0, 1000) : null,
   };
 }
 
@@ -396,35 +273,31 @@ router.post(
     }
 
     const { originalname, mimetype, buffer } = req.file;
-    const ext = ("." + originalname.split(".").pop()!.toLowerCase()) as string;
+    const ext = "." + originalname.split(".").pop()!.toLowerCase();
 
-    // Graceful 422 for unsupported formats
+    // 422 for unsupported CAD formats
     if (UNSUPPORTED_EXTENSIONS.includes(ext)) {
       res.status(422).json({
-        error: "DWG/DXF/IFC formats are not yet supported. Please export to PDF or image (PNG/JPG/TIFF).",
+        error:
+          "DWG/DXF/IFC formats are not yet supported. Please export to PDF or image (PNG/JPG/TIFF).",
       });
       return;
     }
 
-    const isImage = mimetype.startsWith("image/");
+    const isImage = mimetype.startsWith("image/") || [".png", ".jpg", ".jpeg", ".tiff"].includes(ext);
     const isPdf = mimetype === "application/pdf" || ext === ".pdf";
 
     if (!isImage && !isPdf) {
       res.status(422).json({
-        error: `Unsupported file type: ${mimetype}. Upload PNG, JPG, TIFF, or PDF.`,
+        error: `Unsupported file type. Upload PNG, JPG, TIFF, or PDF.`,
       });
       return;
     }
 
-    let payload: AnalysisPayload;
-    let aiAnalyzed = false;
-
     try {
-      if (isImage && process.env.OPENAI_API_KEY) {
-        // GPT-4o vision
-        payload = await gptExtract({ type: "image", buffer, mimeType: mimetype }, originalname);
-        aiAnalyzed = true;
-      } else if (isPdf) {
+      let payload: AnalysisPayload;
+
+      if (isPdf) {
         let pdfText = "";
         try {
           const data = await pdfParse(buffer);
@@ -435,23 +308,30 @@ router.post(
 
         if (!pdfText.trim()) {
           res.status(422).json({
-            error: "Scanned PDF detected — please upload the drawing as an image (PNG or JPEG) for AI analysis.",
+            error:
+              "Scanned PDF detected — please upload the drawing as an image (PNG or JPEG) for text extraction.",
           });
           return;
         }
 
-        if (process.env.OPENAI_API_KEY) {
-          payload = await gptExtract({ type: "text", text: pdfText.slice(0, 8000) }, originalname);
-          aiAnalyzed = true;
-        } else {
-          payload = ruleBasedExtract(pdfText, originalname);
-        }
+        payload = ruleBasedExtract(pdfText, originalname);
       } else {
-        // Image without API key — empty scaffold
+        // Image — rule-based extraction on filename only (no OCR without API key)
         payload = ruleBasedExtract("", originalname);
+        payload = {
+          ...payload,
+          drawingNotes:
+            "Image analysis requires AI — rule-based extraction used filename only. " +
+            "Please fill in the details below.",
+          recommendedActions: [
+            "No text could be extracted from the image automatically.",
+            "Please fill in element type, dimensions, concrete grade, and cover manually.",
+            ...payload.recommendedActions.filter((a) => !a.startsWith("No")),
+          ],
+        };
       }
 
-      res.json({ aiAnalyzed, fileName: originalname, fileType: mimetype, ...payload });
+      res.json({ aiAnalyzed: false, fileName: originalname, fileType: mimetype, ...payload });
     } catch (err: unknown) {
       req.log.error({ err }, "drawing analysis failed");
       res.status(500).json({ error: "Analysis failed", detail: String(err) });
@@ -462,22 +342,10 @@ router.post(
 // ─── POST /drawing-recognition/approve ───────────────────────────────────────
 
 router.post("/drawing-recognition/approve", async (req, res) => {
-  const body = req.body as {
-    projectId?: number | null;
-    elementName: string;
-    elementType: string;
-    drawingNumber?: string | null;
-    concreteGrade: string;
-    cover: number;
-    dimensions: Record<string, number>;
-    reinforcementBars?: ExtractedBar[];
-    liftingAnchors?: ExtractedLiftingAnchor[];
-    embeddedItems?: ExtractedEmbeddedItem[];
-  };
-
-  // Basic validation
-  if (!body.elementName || !body.elementType || !body.concreteGrade || !body.dimensions) {
-    res.status(400).json({ error: "elementName, elementType, concreteGrade, and dimensions are required" });
+  // Validate with generated Zod schema
+  const parsed = ApproveDrawingBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid request body", details: parsed.error.flatten() });
     return;
   }
 
@@ -492,9 +360,10 @@ router.post("/drawing-recognition/approve", async (req, res) => {
     reinforcementBars = [],
     liftingAnchors = [],
     embeddedItems = [],
-  } = body;
+  } = parsed.data;
 
-  const concreteVolume = computeConcreteVolume(dimensions, elementType);
+  const dims = dimensions as Record<string, number>;
+  const concreteVolume = computeConcreteVolume(dims, elementType);
   const totalWeight = concreteVolume * 2400;
 
   const [element] = await db
@@ -506,27 +375,26 @@ router.post("/drawing-recognition/approve", async (req, res) => {
       drawingNumber: drawingNumber ?? null,
       concreteGrade,
       cover,
-      dimensions,
+      dimensions: dims,
       concreteVolume,
       totalWeight,
     })
     .returning();
 
-  // Insert reinforcement bars — skip confidence < 0.5; use calcBar for cut lengths
+  // Reinforcement bars — skip confidence < 0.5, run calcBar
   let barsCreated = 0;
-  const qualifiedBars = reinforcementBars.filter(b => (b.confidence ?? 1) >= 0.5);
+  const qualifiedBars = reinforcementBars.filter((b) => (b.confidence ?? 1) >= 0.5);
   if (qualifiedBars.length > 0) {
     const barRows = qualifiedBars.map((b, idx) => {
-      const barCalcInput = {
+      const calcs = calcBar({
         diameter: Number(b.diameter),
         quantity: Number(b.quantity),
         shapeCode: b.shapeCode ?? "00",
-        dimensionA: b.dimensionA ?? b.bendingLength ?? 0,
+        dimensionA: b.dimensionA ?? 0,
         dimensionB: b.dimensionB ?? 0,
         dimensionC: b.dimensionC ?? 0,
         dimensionD: 0,
-      };
-      const calcs = calcBar(barCalcInput);
+      });
       return {
         elementId: element.id,
         barType: b.barType ?? "main",
@@ -535,7 +403,7 @@ router.post("/drawing-recognition/approve", async (req, res) => {
         quantity: Number(b.quantity),
         shapeCode: b.shapeCode ?? "00",
         spacing: b.spacing ?? null,
-        dimensionA: b.dimensionA ?? b.bendingLength ?? null,
+        dimensionA: b.dimensionA ?? null,
         dimensionB: b.dimensionB ?? null,
         dimensionC: b.dimensionC ?? null,
         cutLength: calcs.cutLength || null,
@@ -548,11 +416,11 @@ router.post("/drawing-recognition/approve", async (req, res) => {
     barsCreated = inserted.length;
   }
 
-  // Insert lifting anchors as embedded items with itemType = 'lifting_anchor'
+  // Lifting anchors → embedded items with itemType = 'lifting_anchor'
   let anchorsCreated = 0;
-  const qualifiedAnchors = liftingAnchors.filter(a => (a.confidence ?? 1) >= 0.5);
+  const qualifiedAnchors = liftingAnchors.filter((a) => (a.confidence ?? 1) >= 0.5);
   if (qualifiedAnchors.length > 0) {
-    const anchorRows = qualifiedAnchors.map(a => ({
+    const anchorRows = qualifiedAnchors.map((a) => ({
       elementId: element.id,
       itemType: "lifting_anchor",
       description: `${a.anchorType}${a.capacity ? ` (${a.capacity} kN)` : ""}`,
@@ -562,11 +430,11 @@ router.post("/drawing-recognition/approve", async (req, res) => {
     anchorsCreated = inserted.length;
   }
 
-  // Insert embedded items
+  // Embedded items
   let embeddedItemsCreated = 0;
-  const qualifiedItems = embeddedItems.filter(e => (e.confidence ?? 1) >= 0.5);
+  const qualifiedItems = embeddedItems.filter((e) => (e.confidence ?? 1) >= 0.5);
   if (qualifiedItems.length > 0) {
-    const embRows = qualifiedItems.map(e => ({
+    const embRows = qualifiedItems.map((e) => ({
       elementId: element.id,
       itemType: e.itemType ?? "custom",
       description: e.description || e.itemType || "Embedded item",

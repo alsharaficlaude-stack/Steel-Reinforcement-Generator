@@ -50,6 +50,7 @@ interface AnalysisResult {
   overallConfidence: number;
   missingFields: string[];
   recommendedActions: string[];
+  rawText: string | null;
 }
 
 type Phase = "upload" | "analyzing" | "review";
@@ -456,6 +457,15 @@ export default function DrawingRecognitionPage() {
                         alt="Drawing"
                         className="w-full rounded object-contain max-h-60"
                       />
+                    ) : result.rawText ? (
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
+                          Extracted Text Preview
+                        </p>
+                        <pre className="text-xs text-muted-foreground whitespace-pre-wrap break-words bg-muted/40 rounded p-2 max-h-48 overflow-y-auto font-mono leading-relaxed">
+                          {result.rawText}
+                        </pre>
+                      </div>
                     ) : (
                       <div className="flex flex-col items-center justify-center py-8 text-muted-foreground gap-2">
                         <FileText size={36} />
