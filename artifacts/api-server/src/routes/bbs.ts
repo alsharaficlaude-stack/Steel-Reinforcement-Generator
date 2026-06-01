@@ -2,36 +2,36 @@ import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, elementsTable, reinforcementTable } from "@workspace/db";
 import { GetBBSParams, GenerateBBSParams } from "@workspace/api-zod";
+import { calcBar as calcBarBS8666, STEEL_UNIT_WEIGHT } from "../utils/engineering.js";
 
 const router: IRouter = Router();
-
-const STEEL_UNIT_WEIGHT: Record<number, number> = {
-  6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.579, 20: 2.466,
-  25: 3.854, 32: 6.313, 40: 9.865,
-};
 
 function calcBar(bar: typeof reinforcementTable.$inferSelect) {
   const A = bar.dimensionA ?? 0;
   const B = bar.dimensionB ?? 0;
   const C = bar.dimensionC ?? 0;
   const D = bar.dimensionD ?? 0;
-  const code = String(bar.shapeCode).padStart(2, "0");
   const d = bar.diameter;
-  let cutLength = bar.cutLength ?? 0;
+  const qty = bar.quantity ?? 1;
 
-  if (!cutLength) {
-    if (code === "00" || code === "01") cutLength = A;
-    else if (code === "11") cutLength = A + B + 16 * d;
-    else if (code === "21") cutLength = A + B + C + 16 * d;
-    else if (code === "25" || code === "26") cutLength = A + 2 * B + 16 * d;
-    else if (code === "32" || code === "33") cutLength = 2 * (A + B) + 24 * d;
-    else if (code === "41" || code === "51") cutLength = A + B + C + D + 24 * d;
-    else if (code === "60" || code === "98" || code === "99") cutLength = Math.PI * A;
-    else cutLength = A + B + C + D;
-  }
+  // Recompute per BS8666 from dimensions; fall back to any stored cut length
+  // (e.g. a manually entered value) when dimensions are unavailable.
+  const calc = calcBarBS8666({
+    diameter: d,
+    quantity: qty,
+    shapeCode: bar.shapeCode,
+    dimensionA: A,
+    dimensionB: B,
+    dimensionC: C,
+    dimensionD: D,
+  });
+  // Dimension A is required to compute any shape. When it is present, trust the
+  // BS8666 recompute; otherwise keep any manually-entered stored cut length so a
+  // partially-specified bar's value isn't silently overwritten by the guard path.
+  const stored = bar.cutLength ?? 0;
+  const cutLength = A > 0 ? calc.cutLength : stored > 0 ? stored : calc.cutLength;
 
   const unitWeight = STEEL_UNIT_WEIGHT[d] ?? (d ** 2 * 0.00617);
-  const qty = bar.quantity ?? 1;
   const totalLengthM = (cutLength / 1000) * qty;
   const totalWeight = totalLengthM * unitWeight;
 

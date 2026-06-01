@@ -31,16 +31,83 @@ export default function ElementBBS({ element }: Props) {
   };
 
   const renderShapeSvg = (shapeCode: string, a?: number|null, b?: number|null, c?: number|null) => {
-    if (shapeCode === '00') {
-      return <svg viewBox="0 0 100 20" className="w-16 h-4"><line x1="10" y1="10" x2="90" y2="10" stroke="currentColor" strokeWidth="2"/></svg>;
+    const code = String(shapeCode ?? "").padStart(2, "0");
+    const lbl = "fill-muted-foreground text-[7px] font-mono";
+    const stroke = { fill: "none", stroke: "currentColor", strokeWidth: 2.5, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
+
+    // Straight bar
+    if (code === "00" || code === "01") {
+      return (
+        <svg viewBox="0 0 100 24" className="w-16 h-5">
+          <line x1="8" y1="12" x2="92" y2="12" {...stroke} />
+          <text x="50" y="22" textAnchor="middle" className={lbl}>A{a ? ` ${a}` : ""}</text>
+        </svg>
+      );
     }
-    if (shapeCode === '21') {
-      return <svg viewBox="0 0 100 40" className="w-16 h-8"><polyline points="10,10 90,10 90,30" fill="none" stroke="currentColor" strokeWidth="2"/></svg>;
+    // Single 90° bend (L / tie)
+    if (["11", "12", "13", "14", "15"].includes(code)) {
+      return (
+        <svg viewBox="0 0 80 56" className="w-12 h-9">
+          <polyline points="10,10 70,10 70,46" {...stroke} />
+          <text x="40" y="8" textAnchor="middle" className={lbl}>A</text>
+          <text x="78" y="30" textAnchor="end" className={lbl}>B</text>
+        </svg>
+      );
     }
-    if (shapeCode === '51') {
-      return <svg viewBox="0 0 100 100" className="w-12 h-12"><rect x="10" y="10" width="80" height="80" fill="none" stroke="currentColor" strokeWidth="2"/></svg>;
+    // Two-bend crank / Z
+    if (["21", "22", "23"].includes(code)) {
+      return (
+        <svg viewBox="0 0 90 56" className="w-14 h-9">
+          <polyline points="8,12 60,12 60,44 84,44" {...stroke} />
+          <text x="34" y="9" textAnchor="middle" className={lbl}>A</text>
+          <text x="68" y="32" textAnchor="start" className={lbl}>B</text>
+          <text x="72" y="54" textAnchor="middle" className={lbl}>C</text>
+        </svg>
+      );
     }
-    return <span className="text-xs text-muted-foreground">SC:{shapeCode}</span>;
+    // U-bar
+    if (code === "25" || code === "26") {
+      return (
+        <svg viewBox="0 0 80 56" className="w-12 h-9">
+          <polyline points="14,8 14,46 66,46 66,8" {...stroke} />
+          <text x="8" y="30" textAnchor="end" className={lbl}>A</text>
+          <text x="40" y="54" textAnchor="middle" className={lbl}>B</text>
+        </svg>
+      );
+    }
+    // Open three-bend shapes (matches backend A+B+C+D − 3·bend)
+    if (["31", "32", "34", "35", "36", "41"].includes(code)) {
+      return (
+        <svg viewBox="0 0 90 64" className="w-14 h-10">
+          <polyline points="8,16 8,52 60,52 60,16 84,16" {...stroke} />
+          <text x="4" y="36" textAnchor="end" className={lbl}>A</text>
+          <text x="34" y="62" textAnchor="middle" className={lbl}>B</text>
+          <text x="64" y="36" textAnchor="start" className={lbl}>C</text>
+        </svg>
+      );
+    }
+    // Closed rectangular link / stirrup (matches backend perimeter + hooks)
+    if (code === "33" || code === "51") {
+      return (
+        <svg viewBox="0 0 70 70" className="w-11 h-11">
+          <rect x="12" y="12" width="46" height="46" rx="3" {...stroke} />
+          {/* anchorage hook */}
+          <polyline points="52,12 60,4" {...stroke} strokeWidth={2} />
+          <text x="35" y="10" textAnchor="middle" className={lbl}>A</text>
+          <text x="8" y="38" textAnchor="end" className={lbl}>B</text>
+        </svg>
+      );
+    }
+    // Circular ring / helix
+    if (["60", "75", "98", "99"].includes(code)) {
+      return (
+        <svg viewBox="0 0 60 60" className="w-10 h-10">
+          <circle cx="30" cy="30" r="22" {...stroke} />
+          <text x="30" y="33" textAnchor="middle" className={lbl}>⌀A</text>
+        </svg>
+      );
+    }
+    return <span className="text-xs text-muted-foreground">SC:{code}</span>;
   };
 
   return (

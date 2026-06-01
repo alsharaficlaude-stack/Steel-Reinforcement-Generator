@@ -13,6 +13,11 @@ export interface BarCalcInput {
   dimensionD?: number | null;
 }
 
+// BS8666:2020 Table 2 — minimum scheduling radius (centre-line)
+export function minScheduleRadius(diameter: number): number {
+  return diameter <= 16 ? 2 * diameter : 3.5 * diameter;
+}
+
 export function calcBar(data: BarCalcInput) {
   const { diameter, quantity, shapeCode } = data;
   const A = data.dimensionA ?? 0;
@@ -20,28 +25,38 @@ export function calcBar(data: BarCalcInput) {
   const C = data.dimensionC ?? 0;
   const D = data.dimensionD ?? 0;
 
-  let cutLength = 0;
   const code = String(shapeCode).padStart(2, "0");
 
+  // BS8666:2020 — each 90° bend shortens the bar by (0.5r + d) when
+  // dimensions are measured to the outside of the bend.
+  const r = minScheduleRadius(diameter);
+  const bend = 0.5 * r + diameter;
+  // Standard end anchorage / hook length for closed links (per end).
+  const hook = Math.max(10 * diameter, 70);
+
+  let cutLength = 0;
+
   if (code === "00" || code === "01") {
-    cutLength = A;
-  } else if (code === "11") {
-    cutLength = A + B + 16 * diameter;
-  } else if (code === "21") {
-    cutLength = A + B + C + 16 * diameter;
+    cutLength = A; // straight
+  } else if (["11", "12", "13", "14", "15"].includes(code)) {
+    cutLength = A + B - bend; // single 90° bend
+  } else if (["21", "22", "23"].includes(code)) {
+    cutLength = A + B + C - 2 * bend; // two bends (crank / Z)
   } else if (code === "25" || code === "26") {
-    cutLength = A + 2 * B + 16 * diameter;
-  } else if (code === "32" || code === "33") {
-    cutLength = 2 * (A + B) + 24 * diameter;
-  } else if (code === "41" || code === "51") {
-    cutLength = A + B + C + D + 24 * diameter;
-  } else if (code === "60") {
-    cutLength = Math.PI * A + 24 * diameter;
-  } else if (code === "98" || code === "99") {
-    cutLength = Math.PI * A;
+    cutLength = 2 * A + B - 2 * bend; // U-bar: two legs (A) + base (B)
+  } else if (["31", "32", "34", "35", "36", "41"].includes(code)) {
+    cutLength = A + B + C + D - 3 * bend; // three bends
+  } else if (code === "33" || code === "51") {
+    // Closed rectangular link / stirrup: perimeter + 2 anchorage hooks − bends
+    cutLength = 2 * (A + B) + 2 * hook - 3 * bend;
+  } else if (code === "60" || code === "75" || code === "98" || code === "99") {
+    cutLength = Math.PI * A; // circular ring / helix / spiral turn (A = mean diameter)
   } else {
     cutLength = A + B + C + D;
   }
+
+  // Guard against pathological inputs (e.g. dims missing) producing < 0.
+  if (cutLength <= 0) cutLength = Math.max(A, A + B + C + D, 0);
 
   const unitWeight = STEEL_UNIT_WEIGHT[diameter] ?? (diameter ** 2 * 0.00617);
   const totalLengthM = (cutLength / 1000) * quantity;

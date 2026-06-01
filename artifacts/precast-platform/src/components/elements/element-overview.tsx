@@ -276,20 +276,45 @@ function ColumnModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars
     linkQty === 1 ? 0 : -L / 2 + (L / (linkQty + 1)) * (i + 1)
   );
 
-  // Place main bars at corners and mid-sides
+  // Place main bars around the section perimeter: 4 corners first, then
+  // distribute remaining bars evenly along the edges (never inside the core).
   const mainPositions = useMemo(() => {
-    const pts: [number, number][] = [];
-    if (mainQty <= 4) {
-      pts.push([-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]);
-    } else {
-      pts.push([-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]);
-      const extra = mainQty - 4;
-      for (let i = 0; i < extra; i++) {
-        const ang = (i / extra) * Math.PI * 2;
-        pts.push([hx * 0.6 * Math.cos(ang), hz * 0.6 * Math.sin(ang)]);
+    const corners: [number, number][] = [[-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]];
+    if (mainQty <= 4) return corners.slice(0, Math.max(mainQty, 1));
+
+    const edges: [[number, number], [number, number]][] = [
+      [[-hx, -hz], [hx, -hz]], // bottom
+      [[hx, -hz], [hx, hz]],   // right
+      [[hx, hz], [-hx, hz]],   // top
+      [[-hx, hz], [-hx, -hz]], // left
+    ];
+    const lengths = edges.map(([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]));
+
+    // Greedily place each extra bar on the edge with the largest current gap
+    // (edgeLength / (bars+1)). Ties resolve in opposite-pair order so square
+    // sections fill opposite faces evenly instead of two adjacent ones.
+    const extra = mainQty - 4;
+    const alloc = [0, 0, 0, 0];
+    const tiePriority = [0, 2, 1, 3];
+    for (let n = 0; n < extra; n++) {
+      let best = -1;
+      let bestGap = -Infinity;
+      for (const ei of tiePriority) {
+        const gap = lengths[ei] / (alloc[ei] + 1);
+        if (gap > bestGap + 1e-6) { bestGap = gap; best = ei; }
       }
+      alloc[best]++;
     }
-    return pts.slice(0, mainQty);
+
+    const pts: [number, number][] = [...corners];
+    edges.forEach(([a, b], ei) => {
+      const k = alloc[ei];
+      for (let j = 1; j <= k; j++) {
+        const t = j / (k + 1);
+        pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+      }
+    });
+    return pts;
   }, [mainQty, hx, hz]);
 
   return (
