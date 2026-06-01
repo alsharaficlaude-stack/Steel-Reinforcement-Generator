@@ -1,140 +1,711 @@
-import { Element, useGetMaterialTakeoff, getGetMaterialTakeoffQueryKey } from "@workspace/api-client-react";
+import * as THREE from "three";
+import { Canvas } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+import { Component, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import {
+  Element,
+  useGetMaterialTakeoff,
+  getGetMaterialTakeoffQueryKey,
+  useListReinforcement,
+  getListReinforcementQueryKey,
+} from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Box as BoxGeometry, Cylinder } from "@react-three/drei";
-import { useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+
+function canUseWebGL(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(
+      window.WebGLRenderingContext &&
+      (c.getContext("webgl") || c.getContext("experimental-webgl"))
+    );
+  } catch {
+    return false;
+  }
+}
+
+class WebGLErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { failed: false };
+  }
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    if (this.state.failed) return <Viewer3DFallback />;
+    return this.props.children;
+  }
+}
+
+function Viewer3DFallback() {
+  return (
+    <div className="flex-1 bg-slate-950 flex items-center justify-center text-center p-8">
+      <div className="space-y-2">
+        <p className="text-muted-foreground text-sm">3D viewer requires WebGL.</p>
+        <p className="text-xs text-muted-foreground/60">Enable hardware acceleration in your browser settings.</p>
+      </div>
+    </div>
+  );
+}
 
 interface Props {
   element: Element;
 }
 
+type Dims = Record<string, unknown>;
+type Bar = { barType?: string | null; shapeCode?: string; zone?: string | null; quantity?: number; dimensionA?: number | null; dimensionB?: number | null; };
+
+function num(dims: Dims, key: string, fallback = 0) {
+  return Number(dims[key] ?? fallback);
+}
+
+function getScale(dims: Dims): number {
+  const vals = Object.values(dims).filter((v): v is number => typeof v === "number" && v > 50);
+  if (vals.length === 0) return 0.001;
+  return 4 / Math.max(...vals);
+}
+
+const concreteColor = "#8892b0";
+const ringBarColor = "#3b82f6";
+const mainBarColor = "#f97316";
+const barSz = 0.006;
+
+// --- Hollow cylinder (pipes, jacking pipes) — horizontal along X ---
+function PipeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean }) {
+  const OD = num(dims, "externalDiameter", 765) * sc;
+  const ID = num(dims, "internalDiameter", 500) * sc;
+  const L  = num(dims, "length", 3000) * sc;
+  const outerR = OD / 2;
+  const innerR = ID / 2;
+  const midR   = (outerR + innerR) / 2;
+
+  const circBars = bars.filter(b => b.barType === "circular" || b.shapeCode === "60");
+  const longBars = bars.filter(b => b.barType === "main" || b.shapeCode === "00");
+
+  const ringQty  = Math.min(circBars[0]?.quantity ?? 10, 20);
+  const ringXArr = Array.from({ length: ringQty }, (_, i) =>
+    ringQty === 1 ? 0 : -L / 2 + (L / (ringQty - 1)) * i
+  );
+  const longQty = Math.min(longBars[0]?.quantity ?? 8, 12);
+
+  return (
+    <group>
+      {showC && (
+        <>
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[outerR, outerR, L, 32, 1, true]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.36} side={THREE.DoubleSide} roughness={0.7} />
+          </mesh>
+          {([-L / 2, L / 2] as number[]).map((x, i) => (
+            <mesh key={i} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <ringGeometry args={[innerR, outerR, 32]} />
+              <meshStandardMaterial color={concreteColor} side={THREE.DoubleSide} roughness={0.7} />
+            </mesh>
+          ))}
+          <mesh rotation={[0, 0, Math.PI / 2]}>
+            <cylinderGeometry args={[innerR, innerR, L, 32, 1, true]} />
+            <meshStandardMaterial color="#0d1b2a" side={THREE.BackSide} />
+          </mesh>
+        </>
+      )}
+      {showR && (
+        <>
+          {ringXArr.map((x, i) => (
+            <mesh key={`r${i}`} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+              <torusGeometry args={[midR, barSz, 8, 64]} />
+              <meshStandardMaterial color={ringBarColor} />
+            </mesh>
+          ))}
+          {Array.from({ length: longQty }).map((_, i) => {
+            const ang = (i / longQty) * Math.PI * 2;
+            return (
+              <mesh key={`l${i}`} position={[0, midR * Math.sin(ang), midR * Math.cos(ang)]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, L * 0.98, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Short hollow cylinder (manhole ring / base) — vertical along Y ---
+function ManholeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean }) {
+  const OD = num(dims, "externalDiameter", 1700) * sc;
+  const ID = num(dims, "internalDiameter", 1100) * sc;
+  const H  = num(dims, "height", 300) * sc || num(dims, "length", 300) * sc;
+  const outerR = OD / 2;
+  const innerR = ID / 2;
+  const midR   = (outerR + innerR) / 2;
+
+  const circBars = bars.filter(b => b.barType === "circular" || b.shapeCode === "60");
+  const vertBars = bars.filter(b => b.barType === "distribution" || b.barType === "main" || b.shapeCode === "00");
+
+  const ringQty = Math.min(circBars[0]?.quantity ?? 3, 12);
+  const ringYArr = Array.from({ length: ringQty }, (_, i) =>
+    ringQty === 1 ? 0 : -H / 2 + (H / (ringQty - 1)) * i
+  );
+  const vertQty = Math.min(vertBars[0]?.quantity ?? 12, 12);
+
+  return (
+    <group>
+      {showC && (
+        <>
+          <mesh>
+            <cylinderGeometry args={[outerR, outerR, H, 32, 1, true]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.36} side={THREE.DoubleSide} roughness={0.7} />
+          </mesh>
+          {([-H / 2, H / 2] as number[]).map((y, i) => (
+            <mesh key={i} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[innerR, outerR, 32]} />
+              <meshStandardMaterial color={concreteColor} side={THREE.DoubleSide} roughness={0.7} />
+            </mesh>
+          ))}
+          <mesh>
+            <cylinderGeometry args={[innerR, innerR, H, 32, 1, true]} />
+            <meshStandardMaterial color="#0d1b2a" side={THREE.BackSide} />
+          </mesh>
+        </>
+      )}
+      {showR && (
+        <>
+          {ringYArr.map((y, i) => (
+            <mesh key={`r${i}`} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[midR, barSz, 8, 64]} />
+              <meshStandardMaterial color={ringBarColor} />
+            </mesh>
+          ))}
+          {Array.from({ length: vertQty }).map((_, i) => {
+            const ang = (i / vertQty) * Math.PI * 2;
+            return (
+              <mesh key={`v${i}`} position={[midR * Math.cos(ang), 0, midR * Math.sin(ang)]}>
+                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, H * 0.96, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Rectangular beam — horizontal along X ---
+function BeamModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const L  = num(dims, "length", 8000) * sc;
+  const W  = num(dims, "width", 400) * sc;
+  const H  = num(dims, "height", 800) * sc;
+  const c  = cover * sc + barSz;
+
+  const botBars  = bars.filter(b => b.barType === "main" && b.zone !== "TOP");
+  const topBars  = bars.filter(b => b.zone === "TOP");
+  const stirrups = bars.filter(b => b.barType === "stirrup" || b.barType === "link" || b.shapeCode === "33" || b.shapeCode === "32");
+
+  const botQty = Math.min(botBars[0]?.quantity ?? 4, 6);
+  const topQty = Math.min(topBars[0]?.quantity ?? 2, 4);
+  const stirQty = Math.min(stirrups[0]?.quantity ?? 20, 20);
+
+  const hw = W / 2 - c;
+  const hh = H / 2 - c;
+  const stirXArr = Array.from({ length: stirQty }, (_, i) =>
+    stirQty === 1 ? 0 : -L / 2 + (L / (stirQty + 1)) * (i + 1)
+  );
+
+  return (
+    <group>
+      {showC && (
+        <mesh>
+          <boxGeometry args={[L, H, W]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.35} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && (
+        <>
+          {Array.from({ length: botQty }).map((_, i) => {
+            const z = botQty === 1 ? 0 : -hw + (2 * hw / (botQty - 1)) * i;
+            return (
+              <mesh key={`b${i}`} position={[0, -hh, z]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz, barSz, L * 0.99, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {Array.from({ length: topQty }).map((_, i) => {
+            const z = topQty === 1 ? 0 : -hw + (2 * hw / (topQty - 1)) * i;
+            return (
+              <mesh key={`t${i}`} position={[0, hh, z]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz, barSz, L * 0.99, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {stirXArr.map((x, i) => (
+            <group key={`s${i}`}>
+              <mesh position={[x, 0, -hw]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, H - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+              <mesh position={[x, 0,  hw]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, H - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+              <mesh position={[x, -hh, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+              <mesh position={[x,  hh, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+            </group>
+          ))}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Column — vertical along Y ---
+function ColumnModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const W  = num(dims, "width", 400) * sc;
+  const D  = num(dims, "height", 400) * sc || W;
+  const L  = num(dims, "length", 4000) * sc;
+  const c  = cover * sc + barSz;
+
+  const mainBars = bars.filter(b => b.barType === "main");
+  const links    = bars.filter(b => b.barType === "link" || b.barType === "stirrup" || b.shapeCode === "33");
+
+  const mainQty  = Math.min(mainBars[0]?.quantity ?? 4, 8);
+  const linkQty  = Math.min(links[0]?.quantity ?? 15, 20);
+
+  const hx = W / 2 - c;
+  const hz = D / 2 - c;
+  const linkYArr = Array.from({ length: linkQty }, (_, i) =>
+    linkQty === 1 ? 0 : -L / 2 + (L / (linkQty + 1)) * (i + 1)
+  );
+
+  // Place main bars at corners and mid-sides
+  const mainPositions = useMemo(() => {
+    const pts: [number, number][] = [];
+    if (mainQty <= 4) {
+      pts.push([-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]);
+    } else {
+      pts.push([-hx, -hz], [hx, -hz], [hx, hz], [-hx, hz]);
+      const extra = mainQty - 4;
+      for (let i = 0; i < extra; i++) {
+        const ang = (i / extra) * Math.PI * 2;
+        pts.push([hx * 0.6 * Math.cos(ang), hz * 0.6 * Math.sin(ang)]);
+      }
+    }
+    return pts.slice(0, mainQty);
+  }, [mainQty, hx, hz]);
+
+  return (
+    <group>
+      {showC && (
+        <mesh>
+          <boxGeometry args={[W, L, D]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.35} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && (
+        <>
+          {mainPositions.map(([x, z], i) => (
+            <mesh key={`m${i}`} position={[x, 0, z]}>
+              <cylinderGeometry args={[barSz, barSz, L * 0.99, 6]} />
+              <meshStandardMaterial color={mainBarColor} />
+            </mesh>
+          ))}
+          {linkYArr.map((y, i) => (
+            <group key={`lk${i}`}>
+              <mesh position={[0, y, -hz]} rotation={[0, 0, 0]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+              <mesh position={[0, y,  hz]} rotation={[0, 0, 0]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+              <mesh position={[-hx, y, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, D - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+              <mesh position={[ hx, y, 0]} rotation={[Math.PI / 2, 0, 0]}><cylinderGeometry args={[barSz * 0.8, barSz * 0.8, D - 2 * c, 6]} /><meshStandardMaterial color={ringBarColor} /></mesh>
+            </group>
+          ))}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Box culvert — horizontal along X with hollow void ---
+function BoxCulvertModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const IW  = num(dims, "internalWidth", 1200) * sc;
+  const IH  = num(dims, "internalHeight", 1200) * sc;
+  const WT  = num(dims, "wallThickness", 150) * sc;
+  const TST = num(dims, "topSlabThickness", 200) * sc;
+  const BST = num(dims, "bottomSlabThickness", 200) * sc;
+  const L   = num(dims, "length", 1000) * sc;
+  const OW  = IW + 2 * WT;
+  const OH  = IH + TST + BST;
+  const voidY = (TST - BST) / 2;
+
+  const mainBars = bars.filter(b => b.barType === "main");
+  const barQty = Math.min(mainBars[0]?.quantity ?? 10, 10);
+  const c = cover * sc + barSz;
+
+  return (
+    <group>
+      {showC && (
+        <>
+          {/* outer */}
+          <mesh>
+            <boxGeometry args={[L, OH, OW]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.4} roughness={0.7} />
+          </mesh>
+          {/* inner void — dark box */}
+          <mesh position={[0, voidY, 0]}>
+            <boxGeometry args={[L * 1.01, IH, IW]} />
+            <meshStandardMaterial color="#0d1b2a" />
+          </mesh>
+        </>
+      )}
+      {showR && mainBars.length > 0 && (
+        <>
+          {/* Top slab bars */}
+          {Array.from({ length: Math.min(barQty, 6) }).map((_, i) => {
+            const z = OW / 2 - c - (i * (OW - 2 * c) / Math.max(1, Math.min(barQty, 6) - 1));
+            return (
+              <mesh key={`t${i}`} position={[0, OH / 2 - c, z]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz, barSz, L * 0.98, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {/* Bottom slab bars */}
+          {Array.from({ length: Math.min(barQty, 6) }).map((_, i) => {
+            const z = OW / 2 - c - (i * (OW - 2 * c) / Math.max(1, Math.min(barQty, 6) - 1));
+            return (
+              <mesh key={`b${i}`} position={[0, -OH / 2 + c, z]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz, barSz, L * 0.98, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Wall panel / Sandwich panel — flat, width along X, height along Y ---
+function WallPanelModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const W = num(dims, "width", 3000) * sc  || num(dims, "length", 3000) * sc;
+  const H = num(dims, "height", 3000) * sc;
+  const T = num(dims, "thickness", 200) * sc || num(dims, "wallThickness", 200) * sc;
+  const c = cover * sc + barSz;
+
+  const hBars = bars.filter(b => b.zone?.includes("HORIZONTAL") || b.barType === "mesh");
+  const vBars = bars.filter(b => b.zone?.includes("VERTICAL") || b.barType === "distribution");
+  const hQty = Math.min(hBars[0]?.quantity ?? 10, 10);
+  const vQty = Math.min(vBars[0]?.quantity ?? 10, 10);
+
+  return (
+    <group>
+      {showC && (
+        <mesh>
+          <boxGeometry args={[W, H, T]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.38} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && (
+        <>
+          {/* Horizontal bars on face 1 */}
+          {Array.from({ length: hQty }).map((_, i) => {
+            const y = -H / 2 + c + (H - 2 * c) / Math.max(1, hQty - 1) * i;
+            return (
+              <mesh key={`h1${i}`} position={[0, y, -T / 2 + c]}>
+                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W - 2 * c, 6]} />
+                <meshStandardMaterial color={ringBarColor} />
+              </mesh>
+            );
+          })}
+          {/* Vertical bars on face 1 */}
+          {Array.from({ length: vQty }).map((_, i) => {
+            const x = -W / 2 + c + (W - 2 * c) / Math.max(1, vQty - 1) * i;
+            return (
+              <mesh key={`v1${i}`} position={[x, 0, -T / 2 + c]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, H - 2 * c, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Slab — flat, length along X, width along Z ---
+function SlabModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const L = num(dims, "length", 6000) * sc;
+  const W = num(dims, "width", 3000) * sc;
+  const T = num(dims, "thickness", 200) * sc;
+  const c = cover * sc + barSz;
+
+  const longBars = bars.filter(b => b.zone?.includes("LONGITUDINAL") || b.barType === "mesh");
+  const transBars = bars.filter(b => b.zone?.includes("TRANSVERSE") || b.barType === "distribution");
+  const lQty = Math.min(longBars[0]?.quantity ?? 10, 10);
+  const tQty = Math.min(transBars[0]?.quantity ?? 10, 10);
+
+  return (
+    <group>
+      {showC && (
+        <mesh>
+          <boxGeometry args={[L, T, W]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.38} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && (
+        <>
+          {Array.from({ length: lQty }).map((_, i) => {
+            const z = -W / 2 + c + (W - 2 * c) / Math.max(1, lQty - 1) * i;
+            return (
+              <mesh key={`l${i}`} position={[0, -T / 2 + c, z]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz, barSz, L * 0.99, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {Array.from({ length: tQty }).map((_, i) => {
+            const x = -L / 2 + c + (L - 2 * c) / Math.max(1, tQty - 1) * i;
+            return (
+              <mesh key={`t${i}`} position={[x, -T / 2 + c, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[barSz, barSz, W * 0.99, 6]} />
+                <meshStandardMaterial color={ringBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Pile — solid cylinder vertical ---
+function PileModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const OD = num(dims, "externalDiameter", 400) * sc || num(dims, "width", 400) * sc;
+  const L  = num(dims, "length", 8000) * sc;
+  const R  = OD / 2;
+  const c  = cover * sc + barSz;
+  const barR = R - c;
+
+  const longBars = bars.filter(b => b.barType === "main");
+  const links    = bars.filter(b => b.barType === "stirrup" || b.shapeCode === "60");
+  const longQty  = Math.min(longBars[0]?.quantity ?? 6, 10);
+  const linkQty  = Math.min(links[0]?.quantity ?? 20, 20);
+  const linkYArr = Array.from({ length: linkQty }, (_, i) =>
+    linkQty === 1 ? 0 : -L / 2 + (L / (linkQty - 1)) * i
+  );
+
+  return (
+    <group>
+      {showC && (
+        <mesh>
+          <cylinderGeometry args={[R, R, L, 32]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.38} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && (
+        <>
+          {Array.from({ length: longQty }).map((_, i) => {
+            const ang = (i / longQty) * Math.PI * 2;
+            return (
+              <mesh key={`l${i}`} position={[barR * Math.cos(ang), 0, barR * Math.sin(ang)]}>
+                <cylinderGeometry args={[barSz, barSz, L * 0.98, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {linkYArr.map((y, i) => (
+            <mesh key={`lk${i}`} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+              <torusGeometry args={[barR, barSz * 0.8, 8, 64]} />
+              <meshStandardMaterial color={ringBarColor} />
+            </mesh>
+          ))}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Default rectangular box (beam-like) ---
+function DefaultModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const L = (num(dims, "length", 2000) || num(dims, "height", 2000) || 2000) * sc;
+  const W = (num(dims, "width", 500)  || 500) * sc;
+  const H = (num(dims, "height", 300) || num(dims, "thickness", 300) || 300) * sc;
+  const c = cover * sc + barSz;
+
+  const longBars = bars.filter(b => b.barType === "main");
+  const lQty = Math.min(longBars[0]?.quantity ?? 3, 8);
+
+  return (
+    <group>
+      {showC && (
+        <mesh>
+          <boxGeometry args={[L, H, W]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.38} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && lQty > 0 && (
+        Array.from({ length: lQty }).map((_, i) => {
+          const z = lQty === 1 ? 0 : -W / 2 + c + (W - 2 * c) / (lQty - 1) * i;
+          return (
+            <mesh key={i} position={[0, -H / 2 + c, z]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[barSz, barSz, L * 0.99, 6]} />
+              <meshStandardMaterial color={mainBarColor} />
+            </mesh>
+          );
+        })
+      )}
+    </group>
+  );
+}
+
+function ElementModel({ element, bars, showC, showR }: {
+  element: Element;
+  bars: Bar[];
+  showC: boolean;
+  showR: boolean;
+}) {
+  const sc = useMemo(() => getScale(element.dimensions as Dims), [element.dimensions]);
+  const cover = element.cover ?? 40;
+  const t = element.elementType;
+  const dims = element.dimensions as Dims;
+
+  const props = { dims, bars, sc, showC, showR, cover };
+
+  if (t === "pipe" || t === "jacking_pipe") return <PipeModel {...props} />;
+  if (t === "manhole_ring" || t === "manhole_base") return <ManholeModel {...props} />;
+  if (t === "beam") return <BeamModel {...props} />;
+  if (t === "column") return <ColumnModel {...props} />;
+  if (t === "box_culvert") return <BoxCulvertModel {...props} />;
+  if (t === "wall_panel" || t === "sandwich_panel") return <WallPanelModel {...props} />;
+  if (t === "slab" || t === "hollow_core_slab" || t === "double_tee") return <SlabModel {...props} />;
+  if (t === "pile") return <PileModel {...props} />;
+  return <DefaultModel {...props} />;
+}
+
 export default function ElementOverview({ element }: Props) {
-  const { data: takeoff, isLoading } = useGetMaterialTakeoff(element.id, {
-    query: { enabled: !!element.id, queryKey: getGetMaterialTakeoffQueryKey(element.id) }
+  const { data: takeoff, isLoading: takeoffLoading } = useGetMaterialTakeoff(element.id, {
+    query: { enabled: !!element.id, queryKey: getGetMaterialTakeoffQueryKey(element.id) },
+  });
+  const { data: bars = [] } = useListReinforcement(element.id, {
+    query: { enabled: !!element.id, queryKey: getListReinforcementQueryKey(element.id) },
   });
 
   const [showConcrete, setShowConcrete] = useState(true);
   const [showReinforcement, setShowReinforcement] = useState(true);
 
+  const dims = element.dimensions as Dims;
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 h-full">
-      <div className="xl:col-span-1 space-y-6 flex flex-col">
+      {/* Sidebar */}
+      <div className="xl:col-span-1 space-y-4 flex flex-col">
         <Card className="bg-card border-border flex-shrink-0">
-          <CardHeader>
-            <CardTitle>Geometry Summary</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Geometry</CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-2 gap-4 text-sm">
-              {Object.entries(element.dimensions).filter(([_, v]) => v != null).map(([k, v]) => (
-                <div key={k}>
-                  <dt className="text-muted-foreground capitalize">{k.replace(/([A-Z])/g, ' $1').trim()}</dt>
-                  <dd className="font-medium">{String(v)} {typeof v === 'number' ? 'mm' : ''}</dd>
-                </div>
-              ))}
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+              {Object.entries(dims)
+                .filter(([, v]) => v != null && v !== "")
+                .map(([k, v]) => (
+                  <div key={k}>
+                    <dt className="text-muted-foreground text-xs capitalize">{k.replace(/([A-Z])/g, " $1").trim()}</dt>
+                    <dd className="font-medium text-sm">{String(v)}{typeof v === "number" ? " mm" : ""}</dd>
+                  </div>
+                ))}
             </dl>
           </CardContent>
         </Card>
 
         <Card className="bg-card border-border flex-1">
-          <CardHeader>
-            <CardTitle>Material Takeoff</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-sm">Material Takeoff</CardTitle>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="space-y-4">
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-full" />
+            {takeoffLoading ? (
+              <div className="space-y-3">
+                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-4 w-full" />)}
               </div>
             ) : takeoff ? (
-              <div className="space-y-6">
-                <div className="grid grid-cols-2 gap-4 text-sm">
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <p className="text-muted-foreground">Concrete Volume</p>
-                    <p className="font-semibold text-lg">{takeoff.concreteVolume.toFixed(2)} m³</p>
+                    <p className="text-muted-foreground text-xs">Concrete Volume</p>
+                    <p className="font-semibold">{takeoff.concreteVolume.toFixed(3)} m³</p>
                   </div>
                   <div>
-                    <p className="text-muted-foreground">Concrete Weight</p>
-                    <p className="font-semibold text-lg">{takeoff.concreteWeight.toLocaleString()} kg</p>
+                    <p className="text-muted-foreground text-xs">Concrete Weight</p>
+                    <p className="font-semibold">{takeoff.concreteWeight.toLocaleString()} kg</p>
                   </div>
                   <div>
-                    <p className="text-muted-foreground">Total Steel</p>
-                    <p className="font-semibold text-lg">{takeoff.totalSteelWeight.toLocaleString()} kg</p>
+                    <p className="text-muted-foreground text-xs">Total Steel</p>
+                    <p className="font-semibold text-blue-400">{takeoff.totalSteelWeight.toFixed(1)} kg</p>
                   </div>
                   <div>
-                    <p className="text-muted-foreground">Shipping Wt.</p>
-                    <p className="font-semibold text-lg text-primary">{takeoff.shippingWeight.toLocaleString()} kg</p>
+                    <p className="text-muted-foreground text-xs">Shipping Wt.</p>
+                    <p className="font-semibold text-primary">{takeoff.shippingWeight.toLocaleString()} kg</p>
                   </div>
                 </div>
-                
                 {takeoff.steelByDiameter.length > 0 && (
-                  <div className="pt-4 border-t border-border">
-                    <h4 className="text-sm font-medium mb-3">Steel by Diameter</h4>
-                    <div className="space-y-2 text-sm">
-                      {takeoff.steelByDiameter.map(s => (
-                        <div key={s.diameter} className="flex justify-between items-center">
-                          <span className="text-muted-foreground">T{s.diameter}</span>
-                          <span className="font-medium">{s.totalWeight.toFixed(1)} kg</span>
-                        </div>
-                      ))}
+                  <div className="border-t border-border pt-3">
+                    <p className="text-xs font-medium text-muted-foreground mb-2">Steel by Diameter</p>
+                    <div className="space-y-1">
+                      {takeoff.steelByDiameter
+                        .sort((a, b) => a.diameter - b.diameter)
+                        .map(s => (
+                          <div key={s.diameter} className="flex justify-between text-xs">
+                            <span className="text-muted-foreground">T{s.diameter}</span>
+                            <span className="font-mono font-medium">{s.totalWeight.toFixed(1)} kg</span>
+                          </div>
+                        ))}
                     </div>
                   </div>
                 )}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No takeoff data available.</p>
+              <p className="text-xs text-muted-foreground">No data available.</p>
             )}
           </CardContent>
         </Card>
       </div>
 
+      {/* 3D Viewer */}
       <div className="xl:col-span-2">
-        <Card className="h-full flex flex-col bg-card border-border overflow-hidden relative">
-          <div className="absolute top-4 right-4 z-10 bg-background/80 backdrop-blur-sm p-3 rounded-lg border border-border shadow-sm flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="concrete-toggle" className="text-xs">Concrete</Label>
-              <Switch id="concrete-toggle" checked={showConcrete} onCheckedChange={setShowConcrete} />
+        <Card className="h-full flex flex-col bg-card border-border overflow-hidden relative min-h-[440px]">
+          {/* Legend */}
+          <div className="absolute top-3 left-3 z-10 flex gap-3 text-xs">
+            <span className="flex items-center gap-1"><span className="inline-block w-3 h-1 rounded" style={{ background: mainBarColor }} />Main bars</span>
+            <span className="flex items-center gap-1"><span className="inline-block w-3 h-1 rounded" style={{ background: ringBarColor }} />Rings / Links</span>
+          </div>
+          {/* Toggles */}
+          <div className="absolute top-3 right-3 z-10 bg-background/80 backdrop-blur-sm px-3 py-2 rounded-lg border border-border shadow-sm flex gap-4">
+            <div className="flex items-center gap-2">
+              <Label htmlFor="conc-tog" className="text-xs">Concrete</Label>
+              <Switch id="conc-tog" checked={showConcrete} onCheckedChange={setShowConcrete} />
             </div>
-            <div className="flex items-center justify-between gap-4">
-              <Label htmlFor="rebar-toggle" className="text-xs">Reinforcement</Label>
-              <Switch id="rebar-toggle" checked={showReinforcement} onCheckedChange={setShowReinforcement} />
+            <div className="flex items-center gap-2">
+              <Label htmlFor="rebar-tog" className="text-xs">Rebar</Label>
+              <Switch id="rebar-tog" checked={showReinforcement} onCheckedChange={setShowReinforcement} />
             </div>
           </div>
-          <div className="flex-1 min-h-[400px] bg-slate-900/50">
-            <Canvas camera={{ position: [5, 5, 5], fov: 50 }}>
-              <ambientLight intensity={0.5} />
-              <directionalLight position={[10, 10, 5]} intensity={1} />
-              
-              {showConcrete && (
-                <BoxGeometry args={[3, 1, 2]} position={[0, 0, 0]}>
-                  <meshStandardMaterial color="#8892b0" transparent opacity={0.3} roughness={0.7} />
-                </BoxGeometry>
-              )}
-
-              {showReinforcement && (
-                <group>
-                  {/* Mock rebars */}
-                  <Cylinder args={[0.02, 0.02, 2.9]} position={[0, 0.4, 0.8]} rotation={[0, 0, Math.PI/2]}>
-                    <meshStandardMaterial color="#3b82f6" />
-                  </Cylinder>
-                  <Cylinder args={[0.02, 0.02, 2.9]} position={[0, -0.4, 0.8]} rotation={[0, 0, Math.PI/2]}>
-                    <meshStandardMaterial color="#3b82f6" />
-                  </Cylinder>
-                  <Cylinder args={[0.02, 0.02, 2.9]} position={[0, 0.4, -0.8]} rotation={[0, 0, Math.PI/2]}>
-                    <meshStandardMaterial color="#3b82f6" />
-                  </Cylinder>
-                  <Cylinder args={[0.02, 0.02, 2.9]} position={[0, -0.4, -0.8]} rotation={[0, 0, Math.PI/2]}>
-                    <meshStandardMaterial color="#3b82f6" />
-                  </Cylinder>
-                </group>
-              )}
-              
-              <OrbitControls makeDefault />
-              <gridHelper args={[10, 10, '#334155', '#1e293b']} position={[0, -1, 0]} />
-            </Canvas>
+          <div className="flex-1 bg-slate-950">
+            {canUseWebGL() ? (
+              <WebGLErrorBoundary>
+                <Canvas camera={{ position: [4, 3, 5], fov: 45 }}>
+                  <ambientLight intensity={0.6} />
+                  <directionalLight position={[8, 10, 5]} intensity={1.2} castShadow />
+                  <directionalLight position={[-5, -5, -5]} intensity={0.3} />
+                  <ElementModel
+                    element={element}
+                    bars={bars as Bar[]}
+                    showC={showConcrete}
+                    showR={showReinforcement}
+                  />
+                  <OrbitControls makeDefault enableDamping dampingFactor={0.08} />
+                  <gridHelper args={[10, 10, "#1e3a5f", "#172030"]} position={[0, -2.5, 0]} />
+                </Canvas>
+              </WebGLErrorBoundary>
+            ) : (
+              <Viewer3DFallback />
+            )}
           </div>
         </Card>
       </div>

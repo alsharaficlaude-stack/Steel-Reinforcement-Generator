@@ -11,14 +11,9 @@ import {
   DeleteElementParams,
   GetMaterialTakeoffParams,
 } from "@workspace/api-zod";
+import { STEEL_UNIT_WEIGHT, calcBar, suggestReinforcement } from "../utils/engineering.js";
 
 const router: IRouter = Router();
-
-// Steel unit weights kg/m: diameter -> weight
-const STEEL_UNIT_WEIGHT: Record<number, number> = {
-  6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 16: 1.579, 20: 2.466,
-  25: 3.854, 32: 6.313, 40: 9.865,
-};
 
 function calcConcreteDimensions(dims: Record<string, unknown>, elementType: string) {
   let volume = 0;
@@ -58,7 +53,6 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
     volume = w * h * t;
     surfaceArea = 2 * (w * h + w * t + h * t);
   } else {
-    // beam, column, slab, staircase, custom, etc.
     const w = W || T || 0.3;
     const h = H || T || 0.3;
     const l = L || 1;
@@ -115,6 +109,19 @@ router.post("/projects/:projectId/elements", async (req, res): Promise<void> => 
       totalWeight: concreteWeight,
     })
     .returning();
+
+  // Auto-generate reinforcement from element geometry
+  const cover = parsed.data.cover ?? 40;
+  const suggestedBars = suggestReinforcement(parsed.data.elementType, dims, cover);
+
+  if (suggestedBars.length > 0) {
+    const barInserts = suggestedBars.map((bar) => {
+      const calcs = calcBar(bar);
+      return { ...bar, elementId: element.id, ...calcs };
+    });
+    await db.insert(reinforcementTable).values(barInserts);
+  }
+
   res.status(201).json(formatElement(element));
 });
 

@@ -8,4 +8,6 @@
 
 export interface AIReinforcementRequest {
   elementId: number;
+  /** If true, delete existing bars and insert newly generated ones */
+  regenerate?: boolean;
 }

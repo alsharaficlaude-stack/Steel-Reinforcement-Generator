@@ -729,7 +729,8 @@ export const AiParseElementResponse = zod.object({
  * @summary AI-suggested reinforcement for an element
  */
 export const AiSuggestReinforcementBody = zod.object({
-  "elementId": zod.number()
+  "elementId": zod.number(),
+  "regenerate": zod.boolean().optional().describe('If true, delete existing bars and insert newly generated ones')
 })
 
 export const AiSuggestReinforcementResponse = zod.object({

@@ -1228,6 +1228,9 @@ components:
       properties:
         elementId:
           type: integer
+        regenerate:
+          type: boolean
+          description: If true, delete existing bars and insert newly generated ones
       required: [elementId]
 
     AIReinforcementResult:
