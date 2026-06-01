@@ -8,6 +8,7 @@ import bbsRouter from "./bbs";
 import liftingRouter from "./lifting";
 import embeddedItemsRouter from "./embedded-items";
 import aiRouter from "./ai";
+import transportRouter from "./transport";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(bbsRouter);
 router.use(liftingRouter);
 router.use(embeddedItemsRouter);
 router.use(aiRouter);
+router.use(transportRouter);
 
 export default router;

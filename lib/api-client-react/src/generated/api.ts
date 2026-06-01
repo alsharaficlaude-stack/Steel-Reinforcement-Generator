@@ -24,6 +24,7 @@ import type {
   AIParsedResult,
   AIReinforcementRequest,
   AIReinforcementResult,
+  AutoArrangeResult,
   BBSResult,
   DashboardStats,
   Element,
@@ -40,7 +41,10 @@ import type {
   ProjectUpdate,
   ReinforcementBar,
   ReinforcementBarInput,
-  ReinforcementBarUpdate
+  ReinforcementBarUpdate,
+  TransportChecks,
+  TransportPlan,
+  TransportPlanInput
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -1967,5 +1971,519 @@ export const useAiSuggestReinforcement = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAiSuggestReinforcementMutationOptions(options));
+    }
+
+export const getListTransportPlansUrl = () => {
+
+
+
+
+  return `/api/transport/plans`
+}
+
+/**
+ * @summary List all transport plans
+ */
+export const listTransportPlans = async ( options?: RequestInit): Promise<TransportPlan[]> => {
+
+  return customFetch<TransportPlan[]>(getListTransportPlansUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTransportPlansQueryKey = () => {
+    return [
+    `/api/transport/plans`
+    ] as const;
+    }
+
+
+export const getListTransportPlansQueryOptions = <TData = Awaited<ReturnType<typeof listTransportPlans>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTransportPlans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTransportPlansQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTransportPlans>>> = ({ signal }) => listTransportPlans({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTransportPlans>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTransportPlansQueryResult = NonNullable<Awaited<ReturnType<typeof listTransportPlans>>>
+export type ListTransportPlansQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all transport plans
+ */
+
+export function useListTransportPlans<TData = Awaited<ReturnType<typeof listTransportPlans>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTransportPlans>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTransportPlansQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateTransportPlanUrl = () => {
+
+
+
+
+  return `/api/transport/plans`
+}
+
+/**
+ * @summary Create a transport plan
+ */
+export const createTransportPlan = async (transportPlanInput: TransportPlanInput, options?: RequestInit): Promise<TransportPlan> => {
+
+  return customFetch<TransportPlan>(getCreateTransportPlanUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      transportPlanInput,)
+  }
+);}
+
+
+
+
+export const getCreateTransportPlanMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTransportPlan>>, TError,{data: BodyType<TransportPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createTransportPlan>>, TError,{data: BodyType<TransportPlanInput>}, TContext> => {
+
+const mutationKey = ['createTransportPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createTransportPlan>>, {data: BodyType<TransportPlanInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createTransportPlan(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateTransportPlanMutationResult = NonNullable<Awaited<ReturnType<typeof createTransportPlan>>>
+    export type CreateTransportPlanMutationBody = BodyType<TransportPlanInput>
+    export type CreateTransportPlanMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a transport plan
+ */
+export const useCreateTransportPlan = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createTransportPlan>>, TError,{data: BodyType<TransportPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createTransportPlan>>,
+        TError,
+        {data: BodyType<TransportPlanInput>},
+        TContext
+      > => {
+      return useMutation(getCreateTransportPlanMutationOptions(options));
+    }
+
+export const getGetTransportPlanUrl = (planId: number,) => {
+
+
+
+
+  return `/api/transport/plans/${planId}`
+}
+
+/**
+ * @summary Get a transport plan
+ */
+export const getTransportPlan = async (planId: number, options?: RequestInit): Promise<TransportPlan> => {
+
+  return customFetch<TransportPlan>(getGetTransportPlanUrl(planId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTransportPlanQueryKey = (planId: number,) => {
+    return [
+    `/api/transport/plans/${planId}`
+    ] as const;
+    }
+
+
+export const getGetTransportPlanQueryOptions = <TData = Awaited<ReturnType<typeof getTransportPlan>>, TError = ErrorType<void>>(planId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransportPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTransportPlanQueryKey(planId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransportPlan>>> = ({ signal }) => getTransportPlan(planId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(planId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransportPlan>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTransportPlanQueryResult = NonNullable<Awaited<ReturnType<typeof getTransportPlan>>>
+export type GetTransportPlanQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a transport plan
+ */
+
+export function useGetTransportPlan<TData = Awaited<ReturnType<typeof getTransportPlan>>, TError = ErrorType<void>>(
+ planId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransportPlan>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTransportPlanQueryOptions(planId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateTransportPlanUrl = (planId: number,) => {
+
+
+
+
+  return `/api/transport/plans/${planId}`
+}
+
+/**
+ * @summary Update a transport plan (including placements)
+ */
+export const updateTransportPlan = async (planId: number,
+    transportPlanInput: TransportPlanInput, options?: RequestInit): Promise<TransportPlan> => {
+
+  return customFetch<TransportPlan>(getUpdateTransportPlanUrl(planId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      transportPlanInput,)
+  }
+);}
+
+
+
+
+export const getUpdateTransportPlanMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTransportPlan>>, TError,{planId: number;data: BodyType<TransportPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateTransportPlan>>, TError,{planId: number;data: BodyType<TransportPlanInput>}, TContext> => {
+
+const mutationKey = ['updateTransportPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateTransportPlan>>, {planId: number;data: BodyType<TransportPlanInput>}> = (props) => {
+          const {planId,data} = props ?? {};
+
+          return  updateTransportPlan(planId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateTransportPlanMutationResult = NonNullable<Awaited<ReturnType<typeof updateTransportPlan>>>
+    export type UpdateTransportPlanMutationBody = BodyType<TransportPlanInput>
+    export type UpdateTransportPlanMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a transport plan (including placements)
+ */
+export const useUpdateTransportPlan = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateTransportPlan>>, TError,{planId: number;data: BodyType<TransportPlanInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateTransportPlan>>,
+        TError,
+        {planId: number;data: BodyType<TransportPlanInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateTransportPlanMutationOptions(options));
+    }
+
+export const getDeleteTransportPlanUrl = (planId: number,) => {
+
+
+
+
+  return `/api/transport/plans/${planId}`
+}
+
+/**
+ * @summary Delete a transport plan
+ */
+export const deleteTransportPlan = async (planId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteTransportPlanUrl(planId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteTransportPlanMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTransportPlan>>, TError,{planId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteTransportPlan>>, TError,{planId: number}, TContext> => {
+
+const mutationKey = ['deleteTransportPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteTransportPlan>>, {planId: number}> = (props) => {
+          const {planId} = props ?? {};
+
+          return  deleteTransportPlan(planId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteTransportPlanMutationResult = NonNullable<Awaited<ReturnType<typeof deleteTransportPlan>>>
+
+    export type DeleteTransportPlanMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Delete a transport plan
+ */
+export const useDeleteTransportPlan = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteTransportPlan>>, TError,{planId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteTransportPlan>>,
+        TError,
+        {planId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteTransportPlanMutationOptions(options));
+    }
+
+export const getGetTransportChecksUrl = (planId: number,) => {
+
+
+
+
+  return `/api/transport/plans/${planId}/checks`
+}
+
+/**
+ * @summary Run transportation checks for a plan
+ */
+export const getTransportChecks = async (planId: number, options?: RequestInit): Promise<TransportChecks> => {
+
+  return customFetch<TransportChecks>(getGetTransportChecksUrl(planId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTransportChecksQueryKey = (planId: number,) => {
+    return [
+    `/api/transport/plans/${planId}/checks`
+    ] as const;
+    }
+
+
+export const getGetTransportChecksQueryOptions = <TData = Awaited<ReturnType<typeof getTransportChecks>>, TError = ErrorType<unknown>>(planId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransportChecks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTransportChecksQueryKey(planId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTransportChecks>>> = ({ signal }) => getTransportChecks(planId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(planId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTransportChecks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTransportChecksQueryResult = NonNullable<Awaited<ReturnType<typeof getTransportChecks>>>
+export type GetTransportChecksQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Run transportation checks for a plan
+ */
+
+export function useGetTransportChecks<TData = Awaited<ReturnType<typeof getTransportChecks>>, TError = ErrorType<unknown>>(
+ planId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTransportChecks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTransportChecksQueryOptions(planId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAutoArrangeTransportPlanUrl = (planId: number,) => {
+
+
+
+
+  return `/api/transport/plans/${planId}/auto-arrange`
+}
+
+/**
+ * @summary Auto-arrange elements on the trailer
+ */
+export const autoArrangeTransportPlan = async (planId: number, options?: RequestInit): Promise<AutoArrangeResult> => {
+
+  return customFetch<AutoArrangeResult>(getAutoArrangeTransportPlanUrl(planId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getAutoArrangeTransportPlanMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoArrangeTransportPlan>>, TError,{planId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof autoArrangeTransportPlan>>, TError,{planId: number}, TContext> => {
+
+const mutationKey = ['autoArrangeTransportPlan'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof autoArrangeTransportPlan>>, {planId: number}> = (props) => {
+          const {planId} = props ?? {};
+
+          return  autoArrangeTransportPlan(planId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AutoArrangeTransportPlanMutationResult = NonNullable<Awaited<ReturnType<typeof autoArrangeTransportPlan>>>
+
+    export type AutoArrangeTransportPlanMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Auto-arrange elements on the trailer
+ */
+export const useAutoArrangeTransportPlan = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof autoArrangeTransportPlan>>, TError,{planId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof autoArrangeTransportPlan>>,
+        TError,
+        {planId: number},
+        TContext
+      > => {
+      return useMutation(getAutoArrangeTransportPlanMutationOptions(options));
     }
 

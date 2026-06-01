@@ -524,3 +524,110 @@ export interface AIReinforcementResult {
   standardReference: string;
 }
 
+export interface TrailerConfig {
+  /** Usable deck length in metres */
+  trailerLength: number;
+  /** Usable deck width in metres */
+  trailerWidth: number;
+  /** Deck height above ground in metres */
+  deckHeight: number;
+  /** Maximum payload in tonnes */
+  maxPayload: number;
+  numAxles: number;
+  trailerName?: string;
+  /** Allowable front overhang in metres */
+  frontOverhang?: number;
+  /** Allowable rear overhang in metres */
+  rearOverhang?: number;
+  /** Maximum transport height (deck + load) in metres */
+  maxTransportHeight?: number;
+  /** Maximum transport width in metres */
+  maxTransportWidth?: number;
+}
+
+/**
+ * Cached element dims (length, width, height, weightTonnes)
+ */
+export type PlacedElementDims = {
+  length: number;
+  width: number;
+  height: number;
+  weightTonnes: number;
+};
+
+export interface PlacedElement {
+  /** UUID for this placement */
+  id: string;
+  elementId: number;
+  elementName: string;
+  elementType: string;
+  /** Cached element dims (length, width, height, weightTonnes) */
+  dims: PlacedElementDims;
+  /** Position from trailer front edge in metres */
+  x: number;
+  /** Position from trailer left edge in metres */
+  y: number;
+  /** Height above deck in metres (for stacking) */
+  z: number;
+  /** Rotation in degrees (0, 90, 180, 270) */
+  rotationDeg: number;
+  flipped: boolean;
+  label?: string;
+  color?: string;
+}
+
+export type TransportChecksWarningsItemLevel = typeof TransportChecksWarningsItemLevel[keyof typeof TransportChecksWarningsItemLevel];
+
+
+export const TransportChecksWarningsItemLevel = {
+  warning: 'warning',
+  error: 'error',
+} as const;
+
+export type TransportChecksWarningsItem = {
+  level: TransportChecksWarningsItemLevel;
+  code: string;
+  message: string;
+};
+
+export interface TransportChecks {
+  totalWeightTonnes: number;
+  /** CG distance from trailer front in metres */
+  cgX: number;
+  /** CG offset from centreline in metres */
+  cgY: number;
+  frontAxleLoadTonnes: number;
+  rearAxleLoadTonnes: number;
+  trailerUtilizationPct: number;
+  transportWidthM: number;
+  transportHeightM: number;
+  transportLengthM: number;
+  warnings: TransportChecksWarningsItem[];
+  safeForTransport: boolean;
+}
+
+export interface TransportPlanInput {
+  name: string;
+  projectId?: number | null;
+  trailerConfig: TrailerConfig;
+  placements?: PlacedElement[];
+  notes?: string;
+}
+
+export interface TransportPlan {
+  id: number;
+  name: string;
+  projectId?: number | null;
+  trailerConfig: TrailerConfig;
+  placements: PlacedElement[];
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AutoArrangeResult {
+  placements: PlacedElement[];
+  utilizationPct: number;
+  message: string;
+}
+

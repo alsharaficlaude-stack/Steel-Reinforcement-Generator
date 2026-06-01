@@ -1,5 +1,5 @@
 import { Link, useLocation } from "wouter";
-import { LayoutDashboard, HardHat, Settings, Database, Boxes } from "lucide-react";
+import { LayoutDashboard, HardHat, Settings, Database, Boxes, Truck } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface AppLayoutProps {
@@ -13,6 +13,7 @@ export function AppLayout({ children }: AppLayoutProps) {
     { href: "/", label: "Dashboard", icon: LayoutDashboard },
     { href: "/projects", label: "Projects", icon: Database },
     { href: "/elements", label: "Elements Library", icon: Boxes },
+    { href: "/transport", label: "Transport Planning", icon: Truck },
     { href: "/settings", label: "Settings", icon: Settings },
   ];
 

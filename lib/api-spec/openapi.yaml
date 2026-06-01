@@ -27,6 +27,8 @@ tags:
     description: AI-assisted design
   - name: dashboard
     description: Dashboard and analytics
+  - name: transport
+    description: Trailer loading and transportation planning
 
 paths:
   /healthz:
@@ -530,6 +532,121 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AIReinforcementResult"
+
+  /transport/plans:
+    get:
+      operationId: listTransportPlans
+      tags: [transport]
+      summary: List all transport plans
+      responses:
+        "200":
+          description: List of transport plans
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TransportPlan"
+    post:
+      operationId: createTransportPlan
+      tags: [transport]
+      summary: Create a transport plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransportPlanInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransportPlan"
+
+  /transport/plans/{planId}:
+    parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getTransportPlan
+      tags: [transport]
+      summary: Get a transport plan
+      responses:
+        "200":
+          description: Transport plan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransportPlan"
+        "404":
+          description: Not found
+    put:
+      operationId: updateTransportPlan
+      tags: [transport]
+      summary: Update a transport plan (including placements)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransportPlanInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransportPlan"
+    delete:
+      operationId: deleteTransportPlan
+      tags: [transport]
+      summary: Delete a transport plan
+      responses:
+        "204":
+          description: Deleted
+
+  /transport/plans/{planId}/checks:
+    parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+    get:
+      operationId: getTransportChecks
+      tags: [transport]
+      summary: Run transportation checks for a plan
+      responses:
+        "200":
+          description: Transport checks result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransportChecks"
+
+  /transport/plans/{planId}/auto-arrange:
+    parameters:
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: integer
+    post:
+      operationId: autoArrangeTransportPlan
+      tags: [transport]
+      summary: Auto-arrange elements on the trailer
+      responses:
+        "200":
+          description: Optimised placement result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AutoArrangeResult"
 
 # ─── Schemas ──────────────────────────────────────────────────────
 components:
@@ -1245,3 +1362,179 @@ components:
         standardReference:
           type: string
       required: [suggestions, explanation, standardReference]
+
+    TrailerConfig:
+      type: object
+      properties:
+        trailerLength:
+          type: number
+          description: Usable deck length in metres
+        trailerWidth:
+          type: number
+          description: Usable deck width in metres
+        deckHeight:
+          type: number
+          description: Deck height above ground in metres
+        maxPayload:
+          type: number
+          description: Maximum payload in tonnes
+        numAxles:
+          type: integer
+        trailerName:
+          type: string
+        frontOverhang:
+          type: number
+          description: Allowable front overhang in metres
+        rearOverhang:
+          type: number
+          description: Allowable rear overhang in metres
+        maxTransportHeight:
+          type: number
+          description: Maximum transport height (deck + load) in metres
+        maxTransportWidth:
+          type: number
+          description: Maximum transport width in metres
+      required: [trailerLength, trailerWidth, deckHeight, maxPayload, numAxles]
+
+    PlacedElement:
+      type: object
+      properties:
+        id:
+          type: string
+          description: UUID for this placement
+        elementId:
+          type: integer
+        elementName:
+          type: string
+        elementType:
+          type: string
+        dims:
+          type: object
+          description: Cached element dims (length, width, height, weightTonnes)
+          properties:
+            length:
+              type: number
+            width:
+              type: number
+            height:
+              type: number
+            weightTonnes:
+              type: number
+          required: [length, width, height, weightTonnes]
+        x:
+          type: number
+          description: Position from trailer front edge in metres
+        y:
+          type: number
+          description: Position from trailer left edge in metres
+        z:
+          type: number
+          description: Height above deck in metres (for stacking)
+        rotationDeg:
+          type: number
+          description: Rotation in degrees (0, 90, 180, 270)
+        flipped:
+          type: boolean
+        label:
+          type: string
+        color:
+          type: string
+      required: [id, elementId, elementName, elementType, dims, x, y, z, rotationDeg, flipped]
+
+    TransportChecks:
+      type: object
+      properties:
+        totalWeightTonnes:
+          type: number
+        cgX:
+          type: number
+          description: CG distance from trailer front in metres
+        cgY:
+          type: number
+          description: CG offset from centreline in metres
+        frontAxleLoadTonnes:
+          type: number
+        rearAxleLoadTonnes:
+          type: number
+        trailerUtilizationPct:
+          type: number
+        transportWidthM:
+          type: number
+        transportHeightM:
+          type: number
+        transportLengthM:
+          type: number
+        warnings:
+          type: array
+          items:
+            type: object
+            properties:
+              level:
+                type: string
+                enum: [warning, error]
+              code:
+                type: string
+              message:
+                type: string
+            required: [level, code, message]
+        safeForTransport:
+          type: boolean
+      required: [totalWeightTonnes, cgX, cgY, frontAxleLoadTonnes, rearAxleLoadTonnes, trailerUtilizationPct, transportWidthM, transportHeightM, transportLengthM, warnings, safeForTransport]
+
+    TransportPlanInput:
+      type: object
+      properties:
+        name:
+          type: string
+        projectId:
+          type: integer
+          nullable: true
+        trailerConfig:
+          $ref: "#/components/schemas/TrailerConfig"
+        placements:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlacedElement"
+        notes:
+          type: string
+      required: [name, trailerConfig]
+
+    TransportPlan:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        projectId:
+          type: integer
+          nullable: true
+        trailerConfig:
+          $ref: "#/components/schemas/TrailerConfig"
+        placements:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlacedElement"
+        notes:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+      required: [id, name, trailerConfig, placements, createdAt, updatedAt]
+
+    AutoArrangeResult:
+      type: object
+      properties:
+        placements:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlacedElement"
+        utilizationPct:
+          type: number
+        message:
+          type: string
+      required: [placements, utilizationPct, message]

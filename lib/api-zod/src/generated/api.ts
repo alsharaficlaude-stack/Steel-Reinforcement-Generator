@@ -753,3 +753,288 @@ export const AiSuggestReinforcementResponse = zod.object({
 })
 
 
+/**
+ * @summary List all transport plans
+ */
+export const ListTransportPlansResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "projectId": zod.number().nullish(),
+  "trailerConfig": zod.object({
+  "trailerLength": zod.number().describe('Usable deck length in metres'),
+  "trailerWidth": zod.number().describe('Usable deck width in metres'),
+  "deckHeight": zod.number().describe('Deck height above ground in metres'),
+  "maxPayload": zod.number().describe('Maximum payload in tonnes'),
+  "numAxles": zod.number(),
+  "trailerName": zod.string().optional(),
+  "frontOverhang": zod.number().optional().describe('Allowable front overhang in metres'),
+  "rearOverhang": zod.number().optional().describe('Allowable rear overhang in metres'),
+  "maxTransportHeight": zod.number().optional().describe('Maximum transport height (deck + load) in metres'),
+  "maxTransportWidth": zod.number().optional().describe('Maximum transport width in metres')
+}),
+  "placements": zod.array(zod.object({
+  "id": zod.string().describe('UUID for this placement'),
+  "elementId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "dims": zod.object({
+  "length": zod.number(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "weightTonnes": zod.number()
+}).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "x": zod.number().describe('Position from trailer front edge in metres'),
+  "y": zod.number().describe('Position from trailer left edge in metres'),
+  "z": zod.number().describe('Height above deck in metres (for stacking)'),
+  "rotationDeg": zod.number().describe('Rotation in degrees (0, 90, 180, 270)'),
+  "flipped": zod.boolean(),
+  "label": zod.string().optional(),
+  "color": zod.string().optional()
+})),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListTransportPlansResponse = zod.array(ListTransportPlansResponseItem)
+
+
+/**
+ * @summary Create a transport plan
+ */
+export const CreateTransportPlanBody = zod.object({
+  "name": zod.string(),
+  "projectId": zod.number().nullish(),
+  "trailerConfig": zod.object({
+  "trailerLength": zod.number().describe('Usable deck length in metres'),
+  "trailerWidth": zod.number().describe('Usable deck width in metres'),
+  "deckHeight": zod.number().describe('Deck height above ground in metres'),
+  "maxPayload": zod.number().describe('Maximum payload in tonnes'),
+  "numAxles": zod.number(),
+  "trailerName": zod.string().optional(),
+  "frontOverhang": zod.number().optional().describe('Allowable front overhang in metres'),
+  "rearOverhang": zod.number().optional().describe('Allowable rear overhang in metres'),
+  "maxTransportHeight": zod.number().optional().describe('Maximum transport height (deck + load) in metres'),
+  "maxTransportWidth": zod.number().optional().describe('Maximum transport width in metres')
+}),
+  "placements": zod.array(zod.object({
+  "id": zod.string().describe('UUID for this placement'),
+  "elementId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "dims": zod.object({
+  "length": zod.number(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "weightTonnes": zod.number()
+}).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "x": zod.number().describe('Position from trailer front edge in metres'),
+  "y": zod.number().describe('Position from trailer left edge in metres'),
+  "z": zod.number().describe('Height above deck in metres (for stacking)'),
+  "rotationDeg": zod.number().describe('Rotation in degrees (0, 90, 180, 270)'),
+  "flipped": zod.boolean(),
+  "label": zod.string().optional(),
+  "color": zod.string().optional()
+})).optional(),
+  "notes": zod.string().optional()
+})
+
+
+/**
+ * @summary Get a transport plan
+ */
+export const GetTransportPlanParams = zod.object({
+  "planId": zod.coerce.number()
+})
+
+export const GetTransportPlanResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "projectId": zod.number().nullish(),
+  "trailerConfig": zod.object({
+  "trailerLength": zod.number().describe('Usable deck length in metres'),
+  "trailerWidth": zod.number().describe('Usable deck width in metres'),
+  "deckHeight": zod.number().describe('Deck height above ground in metres'),
+  "maxPayload": zod.number().describe('Maximum payload in tonnes'),
+  "numAxles": zod.number(),
+  "trailerName": zod.string().optional(),
+  "frontOverhang": zod.number().optional().describe('Allowable front overhang in metres'),
+  "rearOverhang": zod.number().optional().describe('Allowable rear overhang in metres'),
+  "maxTransportHeight": zod.number().optional().describe('Maximum transport height (deck + load) in metres'),
+  "maxTransportWidth": zod.number().optional().describe('Maximum transport width in metres')
+}),
+  "placements": zod.array(zod.object({
+  "id": zod.string().describe('UUID for this placement'),
+  "elementId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "dims": zod.object({
+  "length": zod.number(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "weightTonnes": zod.number()
+}).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "x": zod.number().describe('Position from trailer front edge in metres'),
+  "y": zod.number().describe('Position from trailer left edge in metres'),
+  "z": zod.number().describe('Height above deck in metres (for stacking)'),
+  "rotationDeg": zod.number().describe('Rotation in degrees (0, 90, 180, 270)'),
+  "flipped": zod.boolean(),
+  "label": zod.string().optional(),
+  "color": zod.string().optional()
+})),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Update a transport plan (including placements)
+ */
+export const UpdateTransportPlanParams = zod.object({
+  "planId": zod.coerce.number()
+})
+
+export const UpdateTransportPlanBody = zod.object({
+  "name": zod.string(),
+  "projectId": zod.number().nullish(),
+  "trailerConfig": zod.object({
+  "trailerLength": zod.number().describe('Usable deck length in metres'),
+  "trailerWidth": zod.number().describe('Usable deck width in metres'),
+  "deckHeight": zod.number().describe('Deck height above ground in metres'),
+  "maxPayload": zod.number().describe('Maximum payload in tonnes'),
+  "numAxles": zod.number(),
+  "trailerName": zod.string().optional(),
+  "frontOverhang": zod.number().optional().describe('Allowable front overhang in metres'),
+  "rearOverhang": zod.number().optional().describe('Allowable rear overhang in metres'),
+  "maxTransportHeight": zod.number().optional().describe('Maximum transport height (deck + load) in metres'),
+  "maxTransportWidth": zod.number().optional().describe('Maximum transport width in metres')
+}),
+  "placements": zod.array(zod.object({
+  "id": zod.string().describe('UUID for this placement'),
+  "elementId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "dims": zod.object({
+  "length": zod.number(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "weightTonnes": zod.number()
+}).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "x": zod.number().describe('Position from trailer front edge in metres'),
+  "y": zod.number().describe('Position from trailer left edge in metres'),
+  "z": zod.number().describe('Height above deck in metres (for stacking)'),
+  "rotationDeg": zod.number().describe('Rotation in degrees (0, 90, 180, 270)'),
+  "flipped": zod.boolean(),
+  "label": zod.string().optional(),
+  "color": zod.string().optional()
+})).optional(),
+  "notes": zod.string().optional()
+})
+
+export const UpdateTransportPlanResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "projectId": zod.number().nullish(),
+  "trailerConfig": zod.object({
+  "trailerLength": zod.number().describe('Usable deck length in metres'),
+  "trailerWidth": zod.number().describe('Usable deck width in metres'),
+  "deckHeight": zod.number().describe('Deck height above ground in metres'),
+  "maxPayload": zod.number().describe('Maximum payload in tonnes'),
+  "numAxles": zod.number(),
+  "trailerName": zod.string().optional(),
+  "frontOverhang": zod.number().optional().describe('Allowable front overhang in metres'),
+  "rearOverhang": zod.number().optional().describe('Allowable rear overhang in metres'),
+  "maxTransportHeight": zod.number().optional().describe('Maximum transport height (deck + load) in metres'),
+  "maxTransportWidth": zod.number().optional().describe('Maximum transport width in metres')
+}),
+  "placements": zod.array(zod.object({
+  "id": zod.string().describe('UUID for this placement'),
+  "elementId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "dims": zod.object({
+  "length": zod.number(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "weightTonnes": zod.number()
+}).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "x": zod.number().describe('Position from trailer front edge in metres'),
+  "y": zod.number().describe('Position from trailer left edge in metres'),
+  "z": zod.number().describe('Height above deck in metres (for stacking)'),
+  "rotationDeg": zod.number().describe('Rotation in degrees (0, 90, 180, 270)'),
+  "flipped": zod.boolean(),
+  "label": zod.string().optional(),
+  "color": zod.string().optional()
+})),
+  "notes": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete a transport plan
+ */
+export const DeleteTransportPlanParams = zod.object({
+  "planId": zod.coerce.number()
+})
+
+
+/**
+ * @summary Run transportation checks for a plan
+ */
+export const GetTransportChecksParams = zod.object({
+  "planId": zod.coerce.number()
+})
+
+export const GetTransportChecksResponse = zod.object({
+  "totalWeightTonnes": zod.number(),
+  "cgX": zod.number().describe('CG distance from trailer front in metres'),
+  "cgY": zod.number().describe('CG offset from centreline in metres'),
+  "frontAxleLoadTonnes": zod.number(),
+  "rearAxleLoadTonnes": zod.number(),
+  "trailerUtilizationPct": zod.number(),
+  "transportWidthM": zod.number(),
+  "transportHeightM": zod.number(),
+  "transportLengthM": zod.number(),
+  "warnings": zod.array(zod.object({
+  "level": zod.enum(['warning', 'error']),
+  "code": zod.string(),
+  "message": zod.string()
+})),
+  "safeForTransport": zod.boolean()
+})
+
+
+/**
+ * @summary Auto-arrange elements on the trailer
+ */
+export const AutoArrangeTransportPlanParams = zod.object({
+  "planId": zod.coerce.number()
+})
+
+export const AutoArrangeTransportPlanResponse = zod.object({
+  "placements": zod.array(zod.object({
+  "id": zod.string().describe('UUID for this placement'),
+  "elementId": zod.number(),
+  "elementName": zod.string(),
+  "elementType": zod.string(),
+  "dims": zod.object({
+  "length": zod.number(),
+  "width": zod.number(),
+  "height": zod.number(),
+  "weightTonnes": zod.number()
+}).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "x": zod.number().describe('Position from trailer front edge in metres'),
+  "y": zod.number().describe('Position from trailer left edge in metres'),
+  "z": zod.number().describe('Height above deck in metres (for stacking)'),
+  "rotationDeg": zod.number().describe('Rotation in degrees (0, 90, 180, 270)'),
+  "flipped": zod.boolean(),
+  "label": zod.string().optional(),
+  "color": zod.string().optional()
+})),
+  "utilizationPct": zod.number(),
+  "message": zod.string()
+})
+
+
