@@ -1,18 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "wouter";
 import { useCreateElement, useGetSettings, getGetSettingsQueryKey, ElementInputElementType } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { ArrowLeft, Check, ChevronRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import PipeElementForm from "@/components/elements/pipe-element-form";
+import GenericElementForm, { type GeometryValues } from "@/components/elements/generic-element-form";
 
 // ─── Element type catalogue ───────────────────────────────────────────────────
 const ELEMENT_TYPES: { id: ElementInputElementType; label: string; group: string; icon: string }[] = [
@@ -41,62 +36,6 @@ const ELEMENT_TYPES: { id: ElementInputElementType; label: string; group: string
 
 const GROUPS = ["Structural", "Drainage", "Specialised"] as const;
 
-// ─── Generic element schema ───────────────────────────────────────────────────
-const geometrySchema = z.object({
-  name:           z.string().min(1, "Name is required"),
-  drawingNumber:  z.string().optional(),
-  concreteGrade:  z.string().min(1, "Grade is required"),
-  cover:          z.coerce.number().min(0, "Cover must be positive"),
-  dimensions: z.object({
-    length:               z.coerce.number().optional(),
-    width:                z.coerce.number().optional(),
-    height:               z.coerce.number().optional(),
-    thickness:            z.coerce.number().optional(),
-    internalDiameter:     z.coerce.number().optional(),
-    externalDiameter:     z.coerce.number().optional(),
-    wallThickness:        z.coerce.number().optional(),
-    internalWidth:        z.coerce.number().optional(),
-    internalHeight:       z.coerce.number().optional(),
-    topSlabThickness:     z.coerce.number().optional(),
-    bottomSlabThickness:  z.coerce.number().optional(),
-  }),
-});
-
-type GeometryValues = z.infer<typeof geometrySchema>;
-
-const FIELD_LABEL: Record<string, string> = {
-  internalDiameter: "Internal Diameter",
-  externalDiameter: "External Diameter",
-  wallThickness:    "Wall Thickness",
-  internalWidth:    "Internal Width",
-  internalHeight:   "Internal Height",
-  topSlabThickness: "Top Slab Thickness",
-  bottomSlabThickness: "Bottom Slab Thickness",
-};
-function fieldLabel(key: string) {
-  return FIELD_LABEL[key] ?? key.replace(/([A-Z])/g, " $1").trim().replace(/^./, c => c.toUpperCase());
-}
-
-function getRelevantFields(type: string): string[] {
-  switch (type) {
-    case "box_culvert":   return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length"];
-    case "beam":          return ["width", "height", "length"];
-    case "wall_panel":
-    case "sandwich_panel": return ["width", "height", "thickness"];
-    case "manhole_ring":
-    case "manhole_base":  return ["internalDiameter", "externalDiameter", "height"];
-    case "pile":          return ["externalDiameter", "length"];
-    case "tunnel_segment": return ["width", "thickness", "length"];
-    case "u_drain":       return ["internalWidth", "internalHeight", "wallThickness", "length"];
-    case "l_wall":        return ["width", "height", "length"];
-    case "slab":
-    case "hollow_core_slab":
-    case "double_tee":    return ["width", "height", "thickness", "length"];
-    case "staircase":     return ["width", "thickness", "length"];
-    default:              return ["length", "width", "height", "thickness"];
-  }
-}
-
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function ElementNew() {
   const params     = useParams<{ projectId: string }>();
@@ -114,24 +53,17 @@ export default function ElementNew() {
 
   const isPipeType = selectedType === "pipe" || selectedType === "jacking_pipe";
 
-  // ── Generic form ──────────────────────────────────────────────────────────
-  const form = useForm<GeometryValues>({
-    resolver: zodResolver(geometrySchema),
-    defaultValues: { name: "", drawingNumber: "", concreteGrade: "C40/50", cover: 40, dimensions: {} },
-  });
-
-  // Prefill engineering defaults from platform settings (only while untouched)
-  useEffect(() => {
-    if (!settings) return;
-    if (form.formState.isDirty) return;
-    form.reset({
+  // ── Generic form prefill values (engineering defaults from platform settings) ──
+  const genericValues = useMemo<GeometryValues>(
+    () => ({
       name: "",
       drawingNumber: "",
-      concreteGrade: settings.defaultConcreteGrade,
-      cover: settings.defaultCover,
+      concreteGrade: settings?.defaultConcreteGrade ?? "C40/50",
+      cover: settings?.defaultCover ?? 40,
       dimensions: {},
-    });
-  }, [settings, form]);
+    }),
+    [settings?.defaultConcreteGrade, settings?.defaultCover],
+  );
 
   const onGenericSubmit = (data: GeometryValues) => {
     if (!selectedType) return;
@@ -257,61 +189,13 @@ export default function ElementNew() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <Form {...form}>
-                  <form onSubmit={form.handleSubmit(onGenericSubmit)} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <FormField control={form.control} name="name" render={({ field }) => (
-                        <FormItem><FormLabel>Element Name *</FormLabel>
-                          <FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                      )} />
-                      <FormField control={form.control} name="drawingNumber" render={({ field }) => (
-                        <FormItem><FormLabel>Drawing Number</FormLabel>
-                          <FormControl><Input {...field} /></FormControl></FormItem>
-                      )} />
-                      <FormField control={form.control} name="concreteGrade" render={({ field }) => (
-                        <FormItem><FormLabel>Concrete Grade</FormLabel>
-                          <FormControl>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
-                              <SelectContent>
-                                {["C25/30","C30/37","C32/40","C35/45","C40/50","C45/55","C50/60"].map(g => (
-                                  <SelectItem key={g} value={g}>{g}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </FormControl><FormMessage /></FormItem>
-                      )} />
-                      <FormField control={form.control} name="cover" render={({ field }) => (
-                        <FormItem><FormLabel>Cover (mm)</FormLabel>
-                          <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                      )} />
-                    </div>
-
-                    <h3 className="text-sm font-medium pt-4 border-t border-border text-muted-foreground uppercase tracking-wide">
-                      Dimensions (mm)
-                    </h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      {getRelevantFields(selectedType).map(key => (
-                        <FormField key={key} control={form.control} name={`dimensions.${key}` as any}
-                          render={({ field: f }) => (
-                            <FormItem>
-                              <FormLabel>{fieldLabel(key)}</FormLabel>
-                              <FormControl><Input type="number" {...f} value={f.value ?? ""} /></FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                      ))}
-                    </div>
-
-                    <div className="flex justify-between pt-6 border-t border-border">
-                      <Button type="button" variant="outline" onClick={() => setStep(1)}>Back</Button>
-                      <Button type="submit" disabled={createElement.isPending}>
-                        {createElement.isPending ? "Creating…" : "Create Element"}
-                      </Button>
-                    </div>
-                  </form>
-                </Form>
+                <GenericElementForm
+                  elementType={selectedType}
+                  values={genericValues}
+                  onSubmit={onGenericSubmit}
+                  isPending={createElement.isPending}
+                  onBack={() => setStep(1)}
+                />
               </CardContent>
             </Card>
           )}

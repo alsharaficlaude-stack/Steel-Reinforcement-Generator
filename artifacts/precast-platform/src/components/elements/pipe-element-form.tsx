@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -114,7 +114,7 @@ const pipeSchema = z.object({
   anchorCapacity: z.coerce.number().optional(),
 });
 
-type PipeFormValues = z.infer<typeof pipeSchema>;
+export type PipeFormValues = z.infer<typeof pipeSchema>;
 
 export interface PipeElementFormProps {
   elementType: ElementInputElementType;
@@ -122,10 +122,18 @@ export interface PipeElementFormProps {
   isPending: boolean;
   onBack: () => void;
   defaultConcreteGrade?: string;
+  /** When provided (edit mode), prefills the form and suppresses standard-driven auto-resets on mount. */
+  initialValues?: Partial<PipeFormValues>;
+  submitLabel?: string;
+  pendingLabel?: string;
 }
 
-export default function PipeElementForm({ elementType, onSubmit, isPending, onBack, defaultConcreteGrade }: PipeElementFormProps) {
+export default function PipeElementForm({ elementType, onSubmit, isPending, onBack, defaultConcreteGrade, initialValues, submitLabel = "Create Element", pendingLabel = "Creating…" }: PipeElementFormProps) {
   const isJacking = elementType === "jacking_pipe";
+  const isEditing = !!initialValues;
+  const cleanInitial = initialValues
+    ? (Object.fromEntries(Object.entries(initialValues).filter(([, v]) => v !== undefined && v !== null)) as Partial<PipeFormValues>)
+    : {};
 
   const form = useForm<PipeFormValues>({
     resolver: zodResolver(pipeSchema),
@@ -173,8 +181,14 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
       liftPoints:         2,
       anchorType:         "ferrule",
       anchorCapacity:     50,
+      ...cleanInitial,
     },
   });
+
+  // Refs to skip standard-driven auto-resets on the first run while editing,
+  // so loaded values (pipe class, cover) are not clobbered on mount.
+  const classResetMounted = useRef(false);
+  const coverAutoMounted = useRef(false);
 
   const [geometryMode, internalDiameter, externalDiameter, wallThickness,
     pipeStandard, pipeClass, wallType, distributionLayout] = useWatch({
@@ -201,6 +215,10 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
 
   // Auto-set cover from standard/class
   useEffect(() => {
+    if (isEditing && !coverAutoMounted.current) {
+      coverAutoMounted.current = true;
+      return;
+    }
     const stdCover = STANDARD_COVERS[pipeStandard]?.[pipeClass];
     if (stdCover) form.setValue("c1Cover", stdCover);
   }, [pipeStandard, pipeClass]);
@@ -214,6 +232,10 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
 
   // Reset pipe class when standard changes
   useEffect(() => {
+    if (isEditing && !classResetMounted.current) {
+      classResetMounted.current = true;
+      return;
+    }
     const classes = PIPE_CLASSES[pipeStandard] ?? [];
     if (classes.length > 0) form.setValue("pipeClass", classes[0].value);
   }, [pipeStandard]);
@@ -638,7 +660,7 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
         <div className="flex justify-between p-6 border-t border-border">
           <Button type="button" variant="outline" onClick={onBack}>Back</Button>
           <Button type="submit" disabled={isPending} className="min-w-[140px]">
-            {isPending ? "Creating…" : "Create Element"}
+            {isPending ? pendingLabel : submitLabel}
           </Button>
         </div>
       </form>

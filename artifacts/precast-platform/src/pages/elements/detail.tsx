@@ -2,7 +2,7 @@ import { useGetElement, getGetElementQueryKey } from "@workspace/api-client-reac
 import { useParams, Link, useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Box, DraftingCompass, Table2, Layers, Cpu, Anchor } from "lucide-react";
+import { ArrowLeft, Box, DraftingCompass, Table2, Layers, Cpu, Anchor, Pencil } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import ElementOverview from "@/components/elements/element-overview";
 import ElementReinforcement from "@/components/elements/element-reinforcement";
@@ -36,21 +36,26 @@ export default function ElementDetail() {
 
   return (
     <div className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
-      <div className="flex items-center space-x-4 flex-shrink-0">
-        <Button variant="ghost" size="icon" onClick={() => setLocation(`/projects/${element.projectId}`)}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <div className="flex items-center space-x-3">
-            <h1 className="text-3xl font-bold tracking-tight text-foreground">{element.name}</h1>
-            <span className="px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs font-medium capitalize">
-              {element.elementType.replace(/_/g, ' ')}
-            </span>
+      <div className="flex items-center justify-between flex-shrink-0">
+        <div className="flex items-center space-x-4">
+          <Button variant="ghost" size="icon" onClick={() => setLocation(`/projects/${element.projectId}`)}>
+            <ArrowLeft className="h-4 w-4" />
+          </Button>
+          <div>
+            <div className="flex items-center space-x-3">
+              <h1 className="text-3xl font-bold tracking-tight text-foreground">{element.name}</h1>
+              <span className="px-2.5 py-0.5 rounded-full bg-secondary text-secondary-foreground text-xs font-medium capitalize">
+                {element.elementType.replace(/_/g, ' ')}
+              </span>
+            </div>
+            <p className="text-muted-foreground mt-1 font-mono text-sm">
+              {element.drawingNumber ? `DWG: ${element.drawingNumber}` : 'No DWG'} • Rev {element.revision} • Grade {element.concreteGrade}
+            </p>
           </div>
-          <p className="text-muted-foreground mt-1 font-mono text-sm">
-            {element.drawingNumber ? `DWG: ${element.drawingNumber}` : 'No DWG'} • Rev {element.revision} • Grade {element.concreteGrade}
-          </p>
         </div>
+        <Button variant="outline" onClick={() => setLocation(`/elements/${element.id}/edit`)}>
+          <Pencil className="h-4 w-4 mr-2" /> Edit Input
+        </Button>
       </div>
 
       <Tabs defaultValue="overview" className="flex-1 flex flex-col min-h-0">
