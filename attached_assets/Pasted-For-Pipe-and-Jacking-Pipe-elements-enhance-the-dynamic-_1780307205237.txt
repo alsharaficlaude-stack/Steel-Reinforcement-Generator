@@ -1,0 +1,122 @@
+For Pipe and Jacking Pipe elements, enhance the dynamic form to request all engineering data required for reinforcement design, BBS generation, production drawings, and lifting design.
+
+The form should request:
+
+### General
+
+* Pipe Type
+
+  * Reinforced Concrete Pipe (RCP)
+  * Jacking Pipe
+  * Pressure Pipe
+  * Non-Pressure Pipe
+
+### Standard
+
+* ASTM C76
+* ASTM C361
+* EN 1916
+* BS 5911
+* AS 4058
+* Custom Standard
+
+### Pipe Class
+
+The available classes shall automatically change based on the selected standard.
+
+Examples:
+
+* Class I
+* Class II
+* Class III
+* Class IV
+* Class V
+* Class 50D
+* Class 100D
+* Class 150D
+* Class 200D
+
+### Geometry
+
+* Internal Diameter (ID)
+* External Diameter (OD)
+
+or
+
+* Internal Diameter
+* Wall Thickness
+
+The system should calculate the missing value automatically.
+
+* Effective Length
+* Overall Length
+
+### Wall Type
+
+* Single Cage
+* Double Cage
+* Triple Cage
+* Solid Wall
+* Composite Wall
+
+### Reinforcement Distribution
+
+For each reinforcement cage:
+
+#### Circumferential Reinforcement
+
+* Bar Diameter
+* Number of Layers
+* Spacing
+* Cover
+
+#### Longitudinal Reinforcement
+
+* Bar Diameter
+* Quantity
+* Distribution Method
+
+### Reinforcement Distribution Layout
+
+* Uniform Distribution
+* Crown Reinforcement
+* Invert Reinforcement
+* Springline Reinforcement
+* Custom Distribution
+
+Allow engineers to specify different reinforcement requirements at:
+
+* Crown
+* Springline
+* Invert
+
+when required by the selected standard.
+
+### Joint Details
+
+* Spigot and Socket
+* Tongue and Groove
+* Flush Joint
+* Rubber Ring Joint
+* Custom Joint
+
+### Lifting Design
+
+* Number of Lift Points
+* Anchor Type
+* Anchor Capacity
+
+### Automatic Calculations
+
+The software shall automatically calculate:
+
+* Concrete Volume
+* Pipe Weight
+* Reinforcement Weight
+* Cage Lengths
+* Bar Lengths
+* Bar Bending Schedule
+* Lift Loads
+* Centre of Gravity
+
+The system must request only the information necessary for the selected pipe type, standard, class, and wall configuration and hide all non-applicable fields.

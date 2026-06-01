@@ -1,4 +1,4 @@
-import { useGetProject, useListElements, getGetProjectQueryKey } from "@workspace/api-client-react";
+import { useGetProject, useListElements, getGetProjectQueryKey, getListElementsQueryKey } from "@workspace/api-client-react";
 import { useParams, Link } from "wouter";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,7 @@ export default function ProjectDetail() {
   });
 
   const { data: elements, isLoading: isLoadingElements } = useListElements(projectId, {
-    query: { enabled: !!projectId }
+    query: { enabled: !!projectId, queryKey: getListElementsQueryKey(projectId) }
   });
 
   if (isLoadingProject) {

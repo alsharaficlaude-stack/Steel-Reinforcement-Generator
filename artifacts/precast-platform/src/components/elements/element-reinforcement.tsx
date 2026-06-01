@@ -79,7 +79,7 @@ export default function ElementReinforcement({ element }: Props) {
 
   const onSubmit = (data: z.infer<typeof rebarSchema>) => {
     createRebar.mutate(
-      { data: { ...data, elementId: element.id } as any },
+      { elementId: element.id, data: data as any },
       {
         onSuccess: () => {
           toast({ title: "Bar Added" });
@@ -93,7 +93,7 @@ export default function ElementReinforcement({ element }: Props) {
   };
 
   const handleDelete = (id: number) => {
-    deleteRebar.mutate({ id }, {
+    deleteRebar.mutate({ barId: id }, {
       onSuccess: () => { toast({ title: "Bar Deleted" }); invalidate(); },
     });
   };

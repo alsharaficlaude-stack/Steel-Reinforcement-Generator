@@ -46,7 +46,8 @@ export default function ElementEmbeddedItems({ element }: Props) {
 
   const onSubmit = (data: z.infer<typeof itemSchema>) => {
     createItem.mutate({
-      data: { ...data, elementId: element.id } as any
+      elementId: element.id,
+      data: data as any
     }, {
       onSuccess: () => {
         toast({ title: "Success", description: "Embedded item added" });
@@ -58,7 +59,7 @@ export default function ElementEmbeddedItems({ element }: Props) {
   };
 
   const handleDelete = (id: number) => {
-    deleteItem.mutate({ id }, {
+    deleteItem.mutate({ itemId: id }, {
       onSuccess: () => queryClient.invalidateQueries({ queryKey: getListEmbeddedItemsQueryKey(element.id) })
     });
   };

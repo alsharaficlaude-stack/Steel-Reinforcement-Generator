@@ -59,10 +59,8 @@ export default function ElementLifting({ element }: Props) {
 
   const onSubmit = (data: z.infer<typeof liftingSchema>) => {
     saveDesign.mutate({
-      data: {
-        ...data,
-        elementId: element.id
-      } as any
+      elementId: element.id,
+      data: data as any
     }, {
       onSuccess: () => {
         toast({ title: "Success", description: "Lifting design saved and calculated." });

@@ -1,0 +1,2 @@
+- [Pipe form architecture](pipe-form-arch.md) — dedicated PipeElementForm component replaces generic Step 2 for pipe/jacking_pipe; all data stored in dimensions JSONB
+- [TS hook call signatures](ts-hook-signatures.md) — generated hooks require elementId as top-level param, not inside data; delete hooks use barId/itemId not id

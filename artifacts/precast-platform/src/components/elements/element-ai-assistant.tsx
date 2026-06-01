@@ -46,7 +46,6 @@ export default function ElementAIAssistant({ element }: Props) {
 
   const applyData = (data: any) => {
     updateElement.mutate({
-      projectId: element.projectId,
       elementId: element.id,
       data: {
         dimensions: { ...element.dimensions, ...data.dimensions },
