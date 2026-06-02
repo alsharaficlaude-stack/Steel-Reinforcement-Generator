@@ -197,6 +197,24 @@ export function suggestReinforcement(
     bars.push({ barMark: "3", barType: "distribution", diameter: vertDia, quantity: vertQty, shapeCode: "00", zone: "VERTICAL", dimensionA: H - 2 * cover });
     if (elementType === "manhole_base") {
       bars.push({ barMark: "4", barType: "main", diameter: 16, quantity: 4, shapeCode: "00", zone: "BASE SLAB", dimensionA: OD - 2 * cover });
+      // Trimmer bars framing each pipe penetration / opening in the wall.
+      // BS8666: 2 vertical + 2 horizontal U-bars per opening, lapped past the
+      // hole on each side, to restore the reinforcement cut by the opening.
+      const openingCount = Number(dims.openingCount ?? 0);
+      const openingDia = Number(dims.openingDiameter ?? 0);
+      if (openingCount > 0 && openingDia > 0) {
+        const lap = 300; // anchorage past each edge of the opening
+        const trimLen = Math.round(openingDia + 2 * lap);
+        bars.push({
+          barMark: "5",
+          barType: "main",
+          diameter: 12,
+          quantity: openingCount * 4,
+          shapeCode: "00",
+          zone: "OPENING TRIMMER",
+          dimensionA: trimLen,
+        });
+      }
     }
 
   } else if (elementType === "beam") {

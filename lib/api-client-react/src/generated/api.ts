@@ -809,6 +809,77 @@ export function useListAllElements<TData = Awaited<ReturnType<typeof listAllElem
 
 
 
+export const getCreateStandaloneElementUrl = () => {
+
+
+
+
+  return `/api/elements`
+}
+
+/**
+ * @summary Create a standalone precast element (not tied to a project)
+ */
+export const createStandaloneElement = async (elementInput: ElementInput, options?: RequestInit): Promise<Element> => {
+
+  return customFetch<Element>(getCreateStandaloneElementUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      elementInput,)
+  }
+);}
+
+
+
+
+export const getCreateStandaloneElementMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStandaloneElement>>, TError,{data: BodyType<ElementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStandaloneElement>>, TError,{data: BodyType<ElementInput>}, TContext> => {
+
+const mutationKey = ['createStandaloneElement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStandaloneElement>>, {data: BodyType<ElementInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStandaloneElement(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStandaloneElementMutationResult = NonNullable<Awaited<ReturnType<typeof createStandaloneElement>>>
+    export type CreateStandaloneElementMutationBody = BodyType<ElementInput>
+    export type CreateStandaloneElementMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a standalone precast element (not tied to a project)
+ */
+export const useCreateStandaloneElement = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStandaloneElement>>, TError,{data: BodyType<ElementInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createStandaloneElement>>,
+        TError,
+        {data: BodyType<ElementInput>},
+        TContext
+      > => {
+      return useMutation(getCreateStandaloneElementMutationOptions(options));
+    }
+
 export const getGetSettingsUrl = () => {
 
 

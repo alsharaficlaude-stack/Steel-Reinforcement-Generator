@@ -2,3 +2,4 @@
 - [Wouter navigation + shadcn Select sentinel](frontend-patterns.md) — App uses wouter (not react-router-dom); SelectItem value must never be empty string, use sentinel like "none".
 - [BBS shape-code conventions](bbs-shape-code-conventions.md) — calcBar (engineering.ts) & sketch (element-bbs.tsx) must classify each shape code identically; BS8666 bend deductions; column bars on perimeter.
 - [ElementDimensions free-form + reinforcement provenance](element-dimensions-freeform.md) — keep polymorphic dimensions as additionalProperties-only (orval strips listed props); regen only isAuto bars on real dim change.
+- [api-server has no hot reload](api-server-no-hot-reload.md) — server dev workflow builds-then-starts; restart the API workflow after editing api-server source or tests serve stale code.

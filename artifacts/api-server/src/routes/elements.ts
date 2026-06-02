@@ -5,6 +5,7 @@ import {
   ListElementsParams,
   CreateElementParams,
   CreateElementBody,
+  CreateStandaloneElementBody,
   GetElementParams,
   UpdateElementParams,
   UpdateElementBody,
@@ -58,6 +59,16 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
     const h = H || L || 0.3;
     volume = Math.PI * (rOuter ** 2 - rInner ** 2) * h;
     surfaceArea = Math.PI * OD * h + Math.PI * ID * h + 2 * Math.PI * (rOuter ** 2 - rInner ** 2);
+    // Subtract pipe-penetration openings cut radially through the wall.
+    if (elementType === "manhole_base") {
+      const openingCount = Number(dims.openingCount ?? 0);
+      const openingDia = Number(dims.openingDiameter ?? 0) / 1000;
+      const wallT = rOuter - rInner;
+      if (openingCount > 0 && openingDia > 0) {
+        const holeVol = Math.PI * (openingDia / 2) ** 2 * wallT;
+        volume = Math.max(0, volume - openingCount * holeVol);
+      }
+    }
   } else if (["box_culvert"].includes(elementType)) {
     const OW = IW + 2 * WT;
     const OH = IH2 + TST + BST;
@@ -128,6 +139,41 @@ router.post("/projects/:projectId/elements", async (req, res): Promise<void> => 
     .returning();
 
   // Auto-generate reinforcement from element geometry
+  const cover = parsed.data.cover ?? 40;
+  const suggestedBars = suggestReinforcement(parsed.data.elementType, dims, cover);
+
+  if (suggestedBars.length > 0) {
+    const barInserts = suggestedBars.map((bar) => {
+      const calcs = calcBar(bar);
+      return { ...bar, elementId: element.id, isAuto: true, ...calcs };
+    });
+    await db.insert(reinforcementTable).values(barInserts);
+  }
+
+  res.status(201).json(formatElement(element));
+});
+
+router.post("/elements", async (req, res): Promise<void> => {
+  const parsed = CreateStandaloneElementBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const dims = (parsed.data.dimensions ?? {}) as Record<string, unknown>;
+  const { volume } = calcConcreteDimensions(dims, parsed.data.elementType);
+  const concreteWeight = volume * 2400;
+
+  const [element] = await db
+    .insert(elementsTable)
+    .values({
+      ...parsed.data,
+      projectId: null,
+      concreteVolume: volume,
+      totalWeight: concreteWeight,
+    })
+    .returning();
+
+  // Auto-generate reinforcement from element geometry (same as project create).
   const cover = parsed.data.cover ?? 40;
   const suggestedBars = suggestReinforcement(parsed.data.elementType, dims, cover);
 

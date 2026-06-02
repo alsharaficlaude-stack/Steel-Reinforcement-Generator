@@ -38,7 +38,7 @@ export default function ElementDetail() {
     <div className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
       <div className="flex items-center justify-between flex-shrink-0">
         <div className="flex items-center space-x-4">
-          <Button variant="ghost" size="icon" onClick={() => setLocation(`/projects/${element.projectId}`)}>
+          <Button variant="ghost" size="icon" onClick={() => setLocation(element.projectId != null ? `/projects/${element.projectId}` : "/elements")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>

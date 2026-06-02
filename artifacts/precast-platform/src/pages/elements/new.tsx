@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useParams } from "wouter";
-import { useCreateElement, useGetSettings, getGetSettingsQueryKey, ElementInputElementType } from "@workspace/api-client-react";
+import { useCreateElement, useCreateStandaloneElement, useGetSettings, getGetSettingsQueryKey, ElementInputElementType } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ArrowLeft, Check, ChevronRight } from "lucide-react";
@@ -38,7 +38,8 @@ const GROUPS = ["Structural", "Drainage", "Specialised"] as const;
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function ElementNew() {
-  const params     = useParams<{ projectId: string }>();
+  const params     = useParams<{ projectId?: string }>();
+  const hasProject = params.projectId != null;
   const projectId  = parseInt(params.projectId || "0", 10);
   const [, setLocation] = useLocation();
   const { toast }  = useToast();
@@ -47,6 +48,8 @@ export default function ElementNew() {
   const [selectedType, setSelectedType] = useState<ElementInputElementType | null>(null);
 
   const createElement = useCreateElement();
+  const createStandaloneElement = useCreateStandaloneElement();
+  const activeMutation = hasProject ? createElement : createStandaloneElement;
   const { data: settings } = useGetSettings({
     query: { queryKey: getGetSettingsQueryKey() },
   });
@@ -65,15 +68,21 @@ export default function ElementNew() {
     [settings?.defaultConcreteGrade, settings?.defaultCover],
   );
 
+  const onCreateSuccess = (el: { id: number }) => {
+    toast({ title: "Element Created" });
+    setLocation(`/elements/${el.id}`);
+  };
+  const onCreateError = () =>
+    toast({ title: "Error", description: "Failed to create element", variant: "destructive" });
+
   const onGenericSubmit = (data: GeometryValues) => {
     if (!selectedType) return;
-    createElement.mutate({ projectId, data: { ...data, elementType: selectedType } }, {
-      onSuccess: (el) => {
-        toast({ title: "Element Created" });
-        setLocation(`/elements/${el.id}`);
-      },
-      onError: () => toast({ title: "Error", description: "Failed to create element", variant: "destructive" }),
-    });
+    const body = { ...data, elementType: selectedType };
+    if (hasProject) {
+      createElement.mutate({ projectId, data: body }, { onSuccess: onCreateSuccess, onError: onCreateError });
+    } else {
+      createStandaloneElement.mutate({ data: body }, { onSuccess: onCreateSuccess, onError: onCreateError });
+    }
   };
 
   // ── Pipe form callback ────────────────────────────────────────────────────
@@ -82,16 +91,12 @@ export default function ElementNew() {
     meta: { name: string; drawingNumber?: string; concreteGrade: string; cover: number }
   ) => {
     if (!selectedType) return;
-    createElement.mutate({
-      projectId,
-      data: { ...meta, elementType: selectedType, dimensions: dimensions as any },
-    }, {
-      onSuccess: (el) => {
-        toast({ title: "Element Created" });
-        setLocation(`/elements/${el.id}`);
-      },
-      onError: () => toast({ title: "Error", description: "Failed to create element", variant: "destructive" }),
-    });
+    const data = { ...meta, elementType: selectedType, dimensions: dimensions as any };
+    if (hasProject) {
+      createElement.mutate({ projectId, data }, { onSuccess: onCreateSuccess, onError: onCreateError });
+    } else {
+      createStandaloneElement.mutate({ data }, { onSuccess: onCreateSuccess, onError: onCreateError });
+    }
   };
 
   return (
@@ -99,7 +104,7 @@ export default function ElementNew() {
       {/* Header */}
       <div className="flex items-center space-x-4 mb-8">
         <Button variant="ghost" size="icon"
-          onClick={() => step === 2 ? setStep(1) : setLocation(`/projects/${projectId}`)}>
+          onClick={() => step === 2 ? setStep(1) : setLocation(hasProject ? `/projects/${projectId}` : "/elements")}>
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
@@ -174,7 +179,7 @@ export default function ElementNew() {
               <PipeElementForm
                 elementType={selectedType}
                 onSubmit={onPipeSubmit}
-                isPending={createElement.isPending}
+                isPending={activeMutation.isPending}
                 onBack={() => setStep(1)}
                 defaultConcreteGrade={settings?.defaultConcreteGrade}
               />
@@ -193,7 +198,7 @@ export default function ElementNew() {
                   elementType={selectedType}
                   values={genericValues}
                   onSubmit={onGenericSubmit}
-                  isPending={createElement.isPending}
+                  isPending={activeMutation.isPending}
                   onBack={() => setStep(1)}
                 />
               </CardContent>

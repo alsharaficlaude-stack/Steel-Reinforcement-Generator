@@ -138,7 +138,8 @@ export interface ElementDimensions { [key: string]: unknown }
 
 export interface Element {
   id: number;
-  projectId: number;
+  /** @nullable */
+  projectId?: number | null;
   name: string;
   elementType: ElementElementType;
   /** @nullable */

@@ -207,6 +207,23 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ElementWithProject"
+    post:
+      operationId: createStandaloneElement
+      tags: [elements]
+      summary: Create a standalone precast element (not tied to a project)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ElementInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Element"
 
   /settings:
     get:
@@ -821,7 +838,7 @@ components:
         id:
           type: integer
         projectId:
-          type: integer
+          type: ["integer", "null"]
         name:
           type: string
         elementType:
@@ -869,7 +886,6 @@ components:
           type: string
       required:
         - id
-        - projectId
         - name
         - elementType
         - revision

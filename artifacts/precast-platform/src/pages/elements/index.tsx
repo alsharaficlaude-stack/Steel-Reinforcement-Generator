@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "wouter";
-import { Search, Boxes, Building2, FileText, Weight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Search, Boxes, Building2, FileText, Weight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 
 const TYPE_META: Record<string, { label: string; icon: string }> = {
@@ -62,11 +63,18 @@ export default function ElementsLibrary() {
             Every precast element across all projects and standalone designs.
           </p>
         </div>
-        {!isLoading && elements && (
-          <Badge variant="outline" className="text-sm font-mono bg-background">
-            {elements.length} element{elements.length === 1 ? "" : "s"}
-          </Badge>
-        )}
+        <div className="flex items-center gap-3">
+          {!isLoading && elements && (
+            <Badge variant="outline" className="text-sm font-mono bg-background">
+              {elements.length} element{elements.length === 1 ? "" : "s"}
+            </Badge>
+          )}
+          <Link href="/elements/new">
+            <Button className="gap-2">
+              <Plus className="h-4 w-4" /> New Element
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center space-x-4 bg-card p-4 rounded-lg border border-border">

@@ -179,6 +179,17 @@ function ManholeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[
   );
   const vertQty = Math.min(vertBars[0]?.quantity ?? 12, 12);
 
+  const hasBaseSlab = bars.some(b => b.zone === "BASE SLAB");
+  const baseT = Math.min(H * 0.4, 0.18 * sc * 1000) || H * 0.3;
+  const openCount = Math.min(num(dims, "openingCount", 0), 8);
+  const openR = (num(dims, "openingDiameter", 0) * sc) / 2;
+  const wallT = outerR - innerR;
+  const openLen = wallT * 1.6;
+  const openYArr = Array.from({ length: openCount }, (_, i) =>
+    ({ ang: (i / Math.max(openCount, 1)) * Math.PI * 2 + Math.PI / 6 })
+  );
+  const trimBars = bars.filter(b => b.zone === "OPENING TRIMMER");
+
   return (
     <group>
       {showC && (
@@ -197,6 +208,22 @@ function ManholeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[
             <cylinderGeometry args={[innerR, innerR, H, 32, 1, true]} />
             <meshStandardMaterial color="#0d1b2a" side={THREE.BackSide} />
           </mesh>
+          {hasBaseSlab && (
+            <mesh position={[0, -H / 2 + baseT / 2, 0]}>
+              <cylinderGeometry args={[outerR, outerR, baseT, 32]} />
+              <meshStandardMaterial color={concreteColor} transparent opacity={0.55} roughness={0.7} />
+            </mesh>
+          )}
+          {openR > 0 && openYArr.map(({ ang }, i) => (
+            <mesh
+              key={`o${i}`}
+              position={[midR * Math.cos(ang), 0, midR * Math.sin(ang)]}
+              rotation={[0, -ang, Math.PI / 2]}
+            >
+              <cylinderGeometry args={[openR, openR, openLen, 24]} />
+              <meshStandardMaterial color="#0d1b2a" />
+            </mesh>
+          ))}
         </>
       )}
       {showR && (
@@ -212,6 +239,17 @@ function ManholeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[
             return (
               <mesh key={`v${i}`} position={[midR * Math.cos(ang), 0, midR * Math.sin(ang)]}>
                 <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, H * 0.96, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {trimBars.length > 0 && openR > 0 && openYArr.map(({ ang }, i) => {
+            const cx = midR * Math.cos(ang);
+            const cz = midR * Math.sin(ang);
+            const ring = openR * 1.35;
+            return (
+              <mesh key={`t${i}`} position={[cx, 0, cz]} rotation={[0, -ang, Math.PI / 2]}>
+                <torusGeometry args={[ring, barSz, 6, 24]} />
                 <meshStandardMaterial color={mainBarColor} />
               </mesh>
             );
@@ -576,6 +614,260 @@ function PileModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: 
   );
 }
 
+// --- U-drain — open-top channel, runs along X ---
+function UDrainModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const IW = num(dims, "internalWidth", 600) * sc;
+  const IH = num(dims, "internalHeight", 600) * sc;
+  const WT = num(dims, "wallThickness", 120) * sc;
+  const L  = num(dims, "length", 1000) * sc;
+  const OW = IW + 2 * WT;
+  const OH = IH + WT;
+  const c = cover * sc + barSz;
+
+  const uBars = bars.filter(b => b.zone === "U-BARS" || b.shapeCode === "25" || b.shapeCode === "26");
+  const longBars = bars.filter(b => b.zone === "LONGITUDINAL" || b.barType === "distribution");
+  const uQty = Math.min(uBars[0]?.quantity ?? 8, 14);
+  const lQty = Math.min(longBars[0]?.quantity ?? 5, 8);
+
+  return (
+    <group>
+      {showC && (
+        <>
+          {/* base slab */}
+          <mesh position={[0, -OH / 2 + WT / 2, 0]}>
+            <boxGeometry args={[L, WT, OW]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.4} roughness={0.7} />
+          </mesh>
+          {/* two side walls */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[0, -OH / 2 + WT + IH / 2, s * (IW / 2 + WT / 2)]}>
+              <boxGeometry args={[L, IH, WT]} />
+              <meshStandardMaterial color={concreteColor} transparent opacity={0.4} roughness={0.7} />
+            </mesh>
+          ))}
+        </>
+      )}
+      {showR && (
+        <>
+          {/* U-shaped transverse bars (vertical legs + base) */}
+          {Array.from({ length: uQty }).map((_, i) => {
+            const x = uQty === 1 ? 0 : -L / 2 + c + (L - 2 * c) / (uQty - 1) * i;
+            const legH = IH * 0.96;
+            const legY = -OH / 2 + WT + legH / 2;
+            return (
+              <group key={`u${i}`}>
+                <mesh position={[x, -OH / 2 + WT / 2, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[barSz, barSz, IW * 0.98, 6]} />
+                  <meshStandardMaterial color={mainBarColor} />
+                </mesh>
+                <mesh position={[x, legY, -IW / 2]}>
+                  <cylinderGeometry args={[barSz, barSz, legH, 6]} />
+                  <meshStandardMaterial color={mainBarColor} />
+                </mesh>
+                <mesh position={[x, legY, IW / 2]}>
+                  <cylinderGeometry args={[barSz, barSz, legH, 6]} />
+                  <meshStandardMaterial color={mainBarColor} />
+                </mesh>
+              </group>
+            );
+          })}
+          {/* longitudinal bars running along X */}
+          {Array.from({ length: lQty }).map((_, i) => {
+            const z = lQty === 1 ? 0 : -IW / 2 + (IW / (lQty - 1)) * i;
+            return (
+              <mesh key={`l${i}`} position={[0, -OH / 2 + WT / 2, z]} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, L * 0.98, 6]} />
+                <meshStandardMaterial color={ringBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- L-wall — vertical stem on a horizontal base (cross-section in Y-Z, extruded along X) ---
+function LWallModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const W     = num(dims, "width", 300) * sc;      // stem thickness
+  const H     = num(dims, "height", 2000) * sc;    // stem height
+  const BaseW = num(dims, "length", 1200) * sc;    // base width (toe+heel)
+  const baseT = W;                                  // base thickness ≈ stem thickness
+  const runL  = Math.max(H, BaseW);                 // length along X (out of section)
+  const c = cover * sc + barSz;
+
+  const vBars = bars.filter(b => b.zone === "WALL VERTICAL" || b.barType === "main");
+  const hBars = bars.filter(b => b.zone === "BASE HORIZONTAL" || b.barType === "distribution");
+  const vQty = Math.min(vBars[0]?.quantity ?? 8, 12);
+  const hQty = Math.min(hBars[0]?.quantity ?? 6, 10);
+
+  return (
+    <group>
+      {showC && (
+        <>
+          {/* base footing */}
+          <mesh position={[0, -H / 2 + baseT / 2, 0]}>
+            <boxGeometry args={[runL, baseT, BaseW]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.4} roughness={0.7} />
+          </mesh>
+          {/* vertical stem at heel side */}
+          <mesh position={[0, baseT / 2, -BaseW / 2 + W / 2]}>
+            <boxGeometry args={[runL, H - baseT, W]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.4} roughness={0.7} />
+          </mesh>
+        </>
+      )}
+      {showR && (
+        <>
+          {/* vertical bars in the stem (run in Y) */}
+          {Array.from({ length: vQty }).map((_, i) => {
+            const x = vQty === 1 ? 0 : -runL / 2 + c + (runL - 2 * c) / (vQty - 1) * i;
+            return (
+              <mesh key={`v${i}`} position={[x, baseT / 2, -BaseW / 2 + W / 2]}>
+                <cylinderGeometry args={[barSz, barSz, (H - baseT) * 0.96, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {/* horizontal bars in the base (run in Z) */}
+          {Array.from({ length: hQty }).map((_, i) => {
+            const x = hQty === 1 ? 0 : -runL / 2 + c + (runL - 2 * c) / (hQty - 1) * i;
+            return (
+              <mesh key={`h${i}`} position={[x, -H / 2 + baseT / 2, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[barSz, barSz, BaseW * 0.96, 6]} />
+                <meshStandardMaterial color={ringBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Tunnel segment — curved arc panel ---
+function TunnelSegmentModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean }) {
+  const W = num(dims, "width", 1500) * sc;     // arc developed width
+  const T = num(dims, "thickness", 250) * sc;  // radial thickness
+  const L = num(dims, "length", 1200) * sc;    // length along tunnel axis (X)
+  const Rout = Math.max(W, 2.2);               // outer radius (extrados)
+  const Rin = Rout - T;
+  const arc = Math.min(W / Rout, Math.PI * 0.9); // subtended angle
+  const start = -arc / 2 + Math.PI / 2;          // centred at top
+
+  const intra = bars.filter(b => b.zone?.startsWith("INTRADOS"));
+  const extra = bars.filter(b => b.zone?.startsWith("EXTRADOS"));
+  const intraQty = Math.min((intra[0]?.quantity ?? 8), 12);
+  const extraQty = Math.min((extra[0]?.quantity ?? 6), 10);
+
+  return (
+    <group rotation={[0, 0, 0]}>
+      {showC && (
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          {/* extruded ring sector along X (cylinder local Y) */}
+          <cylinderGeometry args={[Rout, Rout, L, 48, 1, true, start, arc]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.4} side={THREE.DoubleSide} roughness={0.7} />
+        </mesh>
+      )}
+      {showC && (
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[Rin, Rin, L, 48, 1, true, start, arc]} />
+          <meshStandardMaterial color={concreteColor} transparent opacity={0.55} side={THREE.DoubleSide} roughness={0.7} />
+        </mesh>
+      )}
+      {showR && (
+        <>
+          {/* circumferential bars (follow arc) at intrados and extrados */}
+          {[{ r: Rin + barSz * 2, qty: intraQty, color: mainBarColor },
+            { r: Rout - barSz * 2, qty: extraQty, color: ringBarColor }].map((layer, li) =>
+            Array.from({ length: layer.qty }).map((_, i) => {
+              const x = layer.qty === 1 ? 0 : -L / 2 + (L / (layer.qty - 1)) * i;
+              return (
+                <mesh key={`c${li}-${i}`} position={[x, 0, 0]} rotation={[0, Math.PI / 2, 0]}>
+                  <torusGeometry args={[layer.r, barSz, 6, 48, arc]} />
+                  <meshStandardMaterial color={layer.color} />
+                </mesh>
+              );
+            })
+          )}
+        </>
+      )}
+    </group>
+  );
+}
+
+// --- Staircase — inclined flight slab with steps ---
+function StaircaseModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
+  const W = num(dims, "width", 1200) * sc;      // flight width (Z)
+  const T = num(dims, "thickness", 200) * sc;   // waist thickness
+  const L = num(dims, "length", 4000) * sc;     // going length along slope
+  const rise = L * 0.5;                          // total vertical rise
+  const c = cover * sc + barSz;
+  const nSteps = 8;
+
+  const longBars = bars.filter(b => b.zone?.startsWith("LONGITUDINAL") || b.barType === "main");
+  const transBars = bars.filter(b => b.zone === "TRANSVERSE" || b.barType === "distribution");
+  const lQty = Math.min(longBars[0]?.quantity ?? 6, 10);
+  const tQty = Math.min(transBars[0]?.quantity ?? 8, 14);
+
+  const angle = Math.atan2(rise, L);
+  const slopeLen = Math.hypot(L, rise);
+
+  return (
+    <group>
+      {showC && (
+        <>
+          {/* inclined waist slab */}
+          <mesh position={[0, 0, 0]} rotation={[0, 0, angle]}>
+            <boxGeometry args={[slopeLen, T, W]} />
+            <meshStandardMaterial color={concreteColor} transparent opacity={0.35} roughness={0.7} />
+          </mesh>
+          {/* steps */}
+          {Array.from({ length: nSteps }).map((_, i) => {
+            const t = (i + 0.5) / nSteps;
+            const x = -L / 2 + t * L;
+            const y = -rise / 2 + t * rise + T * 0.7;
+            const stepH = rise / nSteps;
+            return (
+              <mesh key={`s${i}`} position={[x, y, 0]}>
+                <boxGeometry args={[L / nSteps * 0.9, stepH, W * 0.99]} />
+                <meshStandardMaterial color={concreteColor} transparent opacity={0.5} roughness={0.7} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+      {showR && (
+        <>
+          {/* longitudinal bars following the slope */}
+          {Array.from({ length: lQty }).map((_, i) => {
+            const z = lQty === 1 ? 0 : -W / 2 + c + (W - 2 * c) / (lQty - 1) * i;
+            return (
+              <mesh key={`l${i}`} position={[0, -T / 2 + c, z]} rotation={[0, 0, angle + Math.PI / 2]}>
+                <cylinderGeometry args={[barSz, barSz, slopeLen * 0.96, 6]} />
+                <meshStandardMaterial color={mainBarColor} />
+              </mesh>
+            );
+          })}
+          {/* transverse bars across the width */}
+          {Array.from({ length: tQty }).map((_, i) => {
+            const t = tQty === 1 ? 0.5 : i / (tQty - 1);
+            const x = -slopeLen / 2 + c + (slopeLen - 2 * c) * t;
+            const lx = Math.cos(angle) * x;
+            const ly = Math.sin(angle) * x - T / 2 + c;
+            return (
+              <mesh key={`t${i}`} position={[lx, ly, 0]} rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W * 0.96, 6]} />
+                <meshStandardMaterial color={ringBarColor} />
+              </mesh>
+            );
+          })}
+        </>
+      )}
+    </group>
+  );
+}
+
 // --- Default rectangular box (beam-like) ---
 function DefaultModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean; cover: number }) {
   const L = (num(dims, "length", 2000) || num(dims, "height", 2000) || 2000) * sc;
@@ -630,6 +922,10 @@ function ElementModel({ element, bars, showC, showR }: {
   if (t === "wall_panel" || t === "sandwich_panel") return <WallPanelModel {...props} />;
   if (t === "slab" || t === "hollow_core_slab" || t === "double_tee") return <SlabModel {...props} />;
   if (t === "pile") return <PileModel {...props} />;
+  if (t === "u_drain") return <UDrainModel {...props} />;
+  if (t === "l_wall") return <LWallModel {...props} />;
+  if (t === "tunnel_segment") return <TunnelSegmentModel {...props} />;
+  if (t === "staircase") return <StaircaseModel {...props} />;
   return <DefaultModel {...props} />;
 }
 

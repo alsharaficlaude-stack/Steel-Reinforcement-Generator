@@ -37,6 +37,7 @@ function Router() {
         <Route path="/projects/:projectId" component={ProjectDetail} />
         <Route path="/projects/:projectId/elements/new" component={ElementNew} />
         <Route path="/elements" component={ElementsLibrary} />
+        <Route path="/elements/new" component={ElementNew} />
         <Route path="/elements/:elementId/edit" component={ElementEdit} />
         <Route path="/elements/:elementId" component={ElementDetail} />
         <Route path="/transport" component={TransportList} />

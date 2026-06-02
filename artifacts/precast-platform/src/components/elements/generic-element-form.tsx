@@ -24,6 +24,8 @@ export const geometrySchema = z.object({
     internalHeight: z.coerce.number().optional(),
     topSlabThickness: z.coerce.number().optional(),
     bottomSlabThickness: z.coerce.number().optional(),
+    openingCount: z.coerce.number().int("Whole number").min(0, "Cannot be negative").optional(),
+    openingDiameter: z.coerce.number().min(0, "Cannot be negative").optional(),
   }),
 });
 
@@ -39,6 +41,8 @@ const FIELD_LABEL: Record<string, string> = {
   internalHeight: "Internal Height",
   topSlabThickness: "Top Slab Thickness",
   bottomSlabThickness: "Bottom Slab Thickness",
+  openingCount: "Pipe Openings (qty)",
+  openingDiameter: "Pipe Opening Ø",
 };
 
 export function fieldLabel(key: string) {
@@ -61,8 +65,9 @@ export function getRelevantFields(type: string): string[] {
     case "sandwich_panel":
       return ["width", "height", "thickness"];
     case "manhole_ring":
-    case "manhole_base":
       return ["internalDiameter", "externalDiameter", "height"];
+    case "manhole_base":
+      return ["internalDiameter", "externalDiameter", "height", "openingCount", "openingDiameter"];
     case "pile":
       return ["externalDiameter", "length"];
     case "tunnel_segment":

@@ -153,7 +153,7 @@ export const ListElementsParams = zod.object({
 
 export const ListElementsResponseItem = zod.object({
   "id": zod.number(),
-  "projectId": zod.number(),
+  "projectId": zod.number().nullish(),
   "name": zod.string(),
   "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
   "drawingNumber": zod.string().nullish(),
@@ -217,6 +217,23 @@ export const ListAllElementsResponse = zod.array(ListAllElementsResponseItem)
 
 
 /**
+ * @summary Create a standalone precast element (not tied to a project)
+ */
+
+
+
+export const CreateStandaloneElementBody = zod.object({
+  "name": zod.string().min(1),
+  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
+  "drawingNumber": zod.string().optional(),
+  "concreteGrade": zod.string(),
+  "cover": zod.number(),
+  "dimensions": zod.record(zod.string(), zod.unknown()).describe('Flexible dimension set depending on element type'),
+  "notes": zod.string().optional()
+})
+
+
+/**
  * @summary Get platform settings (company branding & engineering defaults)
  */
 export const GetSettingsResponse = zod.object({
@@ -262,7 +279,7 @@ export const GetElementParams = zod.object({
 
 export const GetElementResponse = zod.object({
   "id": zod.number(),
-  "projectId": zod.number(),
+  "projectId": zod.number().nullish(),
   "name": zod.string(),
   "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
   "drawingNumber": zod.string().nullish(),
@@ -300,7 +317,7 @@ export const UpdateElementBody = zod.object({
 
 export const UpdateElementResponse = zod.object({
   "id": zod.number(),
-  "projectId": zod.number(),
+  "projectId": zod.number().nullish(),
   "name": zod.string(),
   "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
   "drawingNumber": zod.string().nullish(),
