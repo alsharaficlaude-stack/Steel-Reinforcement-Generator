@@ -78,6 +78,77 @@ function cageIndexOf(zone?: string | null): number {
   return m ? Number(m[1]) : 1;
 }
 
+// --- Reinforcement fabric/mesh ---
+// Renders a standard reinforcement mesh: bars running in two perpendicular
+// in-plane directions that cross and overlap, duplicated on the near AND far
+// faces (two layers) like real welded fabric / a slab top+bottom mat.
+// `axis` is the through-thickness normal: "y" for horizontal slabs (plane X-Z),
+// "z" for vertical panels/walls (plane X-Y).
+function RebarMesh({
+  axis,
+  halfA,
+  halfB,
+  t,
+  c,
+  aQty,
+  bQty,
+  aColor = mainBarColor,
+  bColor = ringBarColor,
+  r = barSz * 0.85,
+}: {
+  axis: "y" | "z";
+  halfA: number; // in-plane half-extent of axis A (X)
+  halfB: number; // in-plane half-extent of axis B (Z when axis="y", Y when axis="z")
+  t: number; // full thickness along the normal
+  c: number; // cover + bar offset
+  aQty: number; // number of bars oriented along A (spread across B)
+  bQty: number; // number of bars oriented along B (spread across A)
+  aColor?: string;
+  bColor?: string;
+  r?: number;
+}) {
+  const off = t / 2 - c;
+  const lenA = Math.max(2 * halfA - 2 * c, 0);
+  const lenB = Math.max(2 * halfB - 2 * c, 0);
+  const lin = (i: number, n: number, half: number) =>
+    n <= 1 ? 0 : -half + c + ((2 * half - 2 * c) / (n - 1)) * i;
+  // Two layers (top + bottom faces) when the section is thick enough to hold
+  // both mats with cover; otherwise a single central mesh.
+  const faces = t > 4 * c ? [-off, off] : [0];
+
+  return (
+    <>
+      {faces.map((fo, li) => (
+        <group key={`layer${li}`}>
+          {/* bars running along A (X), spread across B */}
+          {Array.from({ length: aQty }).map((_, i) => {
+            const b = lin(i, aQty, halfB);
+            const pos: [number, number, number] = axis === "y" ? [0, fo, b] : [0, b, fo];
+            return (
+              <mesh key={`a${li}-${i}`} position={pos} rotation={[0, 0, Math.PI / 2]}>
+                <cylinderGeometry args={[r, r, lenA, 6]} />
+                <meshStandardMaterial color={aColor} />
+              </mesh>
+            );
+          })}
+          {/* bars running along B, spread across A (X) */}
+          {Array.from({ length: bQty }).map((_, i) => {
+            const a = lin(i, bQty, halfA);
+            const pos: [number, number, number] = axis === "y" ? [a, fo, 0] : [a, 0, fo];
+            const rot: [number, number, number] = axis === "y" ? [Math.PI / 2, 0, 0] : [0, 0, 0];
+            return (
+              <mesh key={`b${li}-${i}`} position={pos} rotation={rot}>
+                <cylinderGeometry args={[r, r, lenB, 6]} />
+                <meshStandardMaterial color={bColor} />
+              </mesh>
+            );
+          })}
+        </group>
+      ))}
+    </>
+  );
+}
+
 // --- Hollow cylinder (pipes, jacking pipes) — horizontal along X ---
 function PipeModel({ dims, bars, sc, showC, showR }: { dims: Dims; bars: Bar[]; sc: number; showC: boolean; showR: boolean }) {
   const OD = num(dims, "externalDiameter", 765) * sc;
@@ -447,26 +518,30 @@ function BoxCulvertModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; 
       )}
       {showR && mainBars.length > 0 && (
         <>
-          {/* Top slab bars */}
-          {Array.from({ length: Math.min(barQty, 6) }).map((_, i) => {
-            const z = OW / 2 - c - (i * (OW - 2 * c) / Math.max(1, Math.min(barQty, 6) - 1));
-            return (
-              <mesh key={`t${i}`} position={[0, OH / 2 - c, z]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[barSz, barSz, L * 0.98, 6]} />
-                <meshStandardMaterial color={mainBarColor} />
-              </mesh>
-            );
-          })}
-          {/* Bottom slab bars */}
-          {Array.from({ length: Math.min(barQty, 6) }).map((_, i) => {
-            const z = OW / 2 - c - (i * (OW - 2 * c) / Math.max(1, Math.min(barQty, 6) - 1));
-            return (
-              <mesh key={`b${i}`} position={[0, -OH / 2 + c, z]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[barSz, barSz, L * 0.98, 6]} />
-                <meshStandardMaterial color={mainBarColor} />
-              </mesh>
-            );
-          })}
+          {/* Top slab mesh */}
+          <group position={[0, OH / 2 - TST / 2, 0]}>
+            <RebarMesh axis="y" halfA={L / 2} halfB={OW / 2} t={TST} c={c} aQty={Math.min(barQty, 7)} bQty={8} />
+          </group>
+          {/* Bottom slab mesh */}
+          <group position={[0, -OH / 2 + BST / 2, 0]}>
+            <RebarMesh axis="y" halfA={L / 2} halfB={OW / 2} t={BST} c={c} aQty={Math.min(barQty, 7)} bQty={8} />
+          </group>
+          {/* Side wall meshes (vertical X-Y planes) */}
+          {[-1, 1].map((s) => (
+            <group key={`wall${s}`} position={[0, voidY, s * (IW / 2 + WT / 2)]}>
+              <RebarMesh
+                axis="z"
+                halfA={L / 2}
+                halfB={IH / 2}
+                t={WT}
+                c={c}
+                aQty={Math.min(barQty, 7)}
+                bQty={6}
+                aColor={ringBarColor}
+                bColor={mainBarColor}
+              />
+            </group>
+          ))}
         </>
       )}
     </group>
@@ -494,28 +569,17 @@ function WallPanelModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; b
         </mesh>
       )}
       {showR && (
-        <>
-          {/* Horizontal bars on face 1 */}
-          {Array.from({ length: hQty }).map((_, i) => {
-            const y = -H / 2 + c + (H - 2 * c) / Math.max(1, hQty - 1) * i;
-            return (
-              <mesh key={`h1${i}`} position={[0, y, -T / 2 + c]}>
-                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, W - 2 * c, 6]} />
-                <meshStandardMaterial color={ringBarColor} />
-              </mesh>
-            );
-          })}
-          {/* Vertical bars on face 1 */}
-          {Array.from({ length: vQty }).map((_, i) => {
-            const x = -W / 2 + c + (W - 2 * c) / Math.max(1, vQty - 1) * i;
-            return (
-              <mesh key={`v1${i}`} position={[x, 0, -T / 2 + c]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[barSz * 0.8, barSz * 0.8, H - 2 * c, 6]} />
-                <meshStandardMaterial color={mainBarColor} />
-              </mesh>
-            );
-          })}
-        </>
+        <RebarMesh
+          axis="z"
+          halfA={W / 2}
+          halfB={H / 2}
+          t={T}
+          c={c}
+          aQty={hQty}
+          bQty={vQty}
+          aColor={ringBarColor}
+          bColor={mainBarColor}
+        />
       )}
     </group>
   );
@@ -542,26 +606,17 @@ function SlabModel({ dims, bars, sc, showC, showR, cover }: { dims: Dims; bars: 
         </mesh>
       )}
       {showR && (
-        <>
-          {Array.from({ length: lQty }).map((_, i) => {
-            const z = -W / 2 + c + (W - 2 * c) / Math.max(1, lQty - 1) * i;
-            return (
-              <mesh key={`l${i}`} position={[0, -T / 2 + c, z]} rotation={[0, 0, Math.PI / 2]}>
-                <cylinderGeometry args={[barSz, barSz, L * 0.99, 6]} />
-                <meshStandardMaterial color={mainBarColor} />
-              </mesh>
-            );
-          })}
-          {Array.from({ length: tQty }).map((_, i) => {
-            const x = -L / 2 + c + (L - 2 * c) / Math.max(1, tQty - 1) * i;
-            return (
-              <mesh key={`t${i}`} position={[x, -T / 2 + c, 0]} rotation={[Math.PI / 2, 0, 0]}>
-                <cylinderGeometry args={[barSz, barSz, W * 0.99, 6]} />
-                <meshStandardMaterial color={ringBarColor} />
-              </mesh>
-            );
-          })}
-        </>
+        <RebarMesh
+          axis="y"
+          halfA={L / 2}
+          halfB={W / 2}
+          t={T}
+          c={c}
+          aQty={lQty}
+          bQty={tQty}
+          aColor={mainBarColor}
+          bColor={ringBarColor}
+        />
       )}
     </group>
   );
