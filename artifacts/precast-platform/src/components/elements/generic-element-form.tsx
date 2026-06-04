@@ -84,11 +84,11 @@ export function fieldLabel(key: string) {
 export function getRelevantFields(type: string): string[] {
   switch (type) {
     case "box_culvert":
-      return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length", "openingCount", "openingDiameter"];
+      return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length", "openingCount", "openingDiameter", "openingElevation"];
     case "rectangular_utility_chamber":
-      return ["internalWidth", "internalHeight", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter"];
+      return ["internalWidth", "internalHeight", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter", "openingElevation"];
     case "pipe_headwall":
-      return ["width", "height", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter"];
+      return ["width", "height", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter", "openingElevation"];
     case "beam":
       return ["width", "height", "length"];
     case "wall_panel":
@@ -96,7 +96,7 @@ export function getRelevantFields(type: string): string[] {
       return ["width", "height", "thickness"];
     case "manhole_ring":
     case "cone_section":
-      return ["internalDiameter", "externalDiameter", "topDiameter", "height", "openingCount", "openingDiameter"];
+      return ["internalDiameter", "externalDiameter", "topDiameter", "height", "openingCount", "openingDiameter", "openingElevation"];
     case "manhole_base":
     case "catch_pit":
     case "chamber":
@@ -132,7 +132,7 @@ export function getReinforcementFields(type: string): string[] {
     return fields;
   }
   if (BOX_CHAMBERS.includes(type)) {
-    return ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing", "baseTopMeshDia", "baseBottomMeshDia"];
+    return ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing", "baseTopMeshDia", "baseBottomMeshDia", "shearNibWidth", "shearNibHeight", "nibBarDia"];
   }
   return [];
 }

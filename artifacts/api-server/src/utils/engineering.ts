@@ -20,6 +20,7 @@ export const DEFAULT_COVER = 40;            // mm — nominal cover to reinforce
 export const MIN_VERTICAL_BARS = 8;         // minimum vertical bars around a wall
 export const MIN_RING_SPACING = 150;        // mm
 export const MAX_RING_SPACING = 300;        // mm
+export const MIN_VERTICAL_BAR_SPACING = 75; // mm — practical minimum clear pitch for wall bars
 export const CONCRETE_DENSITY = 2400;       // kg/m³
 
 /** Lap length per BS8666 practice — 50× bar diameter. */
@@ -727,6 +728,21 @@ export function validateDesign(
     }
   }
 
+  // ── Vertical / wall main-bar spacing band ──────────────────────────────────
+  for (const b of bars) {
+    const z = (b.zone ?? "").toUpperCase();
+    const isWallMain =
+      b.barType !== "circular" &&
+      (z.includes("VERTICAL") || (z.includes("WALL") && z.includes("HORIZONTAL")));
+    if (isWallMain && b.spacing != null && b.spacing > 0) {
+      if (b.spacing < MIN_VERTICAL_BAR_SPACING) {
+        warnings.push({ severity: "warning", category: "spacing", message: `${b.zone ?? "Wall"} bar spacing ${b.spacing}mm is below the practical ${MIN_VERTICAL_BAR_SPACING}mm minimum.` });
+      } else if (b.spacing > MAX_RING_SPACING) {
+        warnings.push({ severity: "warning", category: "spacing", message: `${b.zone ?? "Wall"} bar spacing ${b.spacing}mm exceeds the ${MAX_RING_SPACING}mm maximum.` });
+      }
+    }
+  }
+
   // ── Shear nib ───────────────────────────────────────────────────────────────
   const nibW = n(dims.shearNibWidth, 0);
   const nibH = n(dims.shearNibHeight, 0);
@@ -741,10 +757,19 @@ export function validateDesign(
     if (!hasZone("OPENING")) {
       warnings.push({ severity: "error", category: "opening", message: "Openings are defined but no trimming reinforcement was generated." });
     }
-    // Opening clash checks.
+    // Opening clash checks (size + elevation within the wall).
     const H = n(dims.height, 0);
+    const elev = n(dims.openingElevation, 0);
     if (H > 0 && openingDia > H - 2 * cover) {
       warnings.push({ severity: "error", category: "opening", message: `Opening Ø${openingDia}mm does not fit within the wall height (clear ${Math.round(H - 2 * cover)}mm).` });
+    } else if (H > 0 && elev > 0) {
+      // Elevation is the centreline height of the opening above the base.
+      if (elev - openingDia / 2 < cover) {
+        warnings.push({ severity: "error", category: "opening", message: `Opening at elevation ${elev}mm sits too low — its lower edge breaches the ${cover}mm cover to the base.` });
+      }
+      if (elev + openingDia / 2 > H - cover) {
+        warnings.push({ severity: "error", category: "opening", message: `Opening at elevation ${elev}mm sits too high — its upper edge breaches the ${cover}mm cover to the top (wall ${H}mm).` });
+      }
     }
     const ID = n(dims.internalDiameter, 0);
     if (ID > 0) {
