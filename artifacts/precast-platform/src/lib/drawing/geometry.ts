@@ -265,8 +265,8 @@ function buildCircular(
   const H = num(dims, "height", 1000);
   const base = num(dims, "baseThickness", element.elementType === "manhole_base" ? 200 : 0);
   const topDia = num(dims, "topDiameter", element.elementType === "cone_section" ? OD * 0.6 : OD);
-  const nibW = num(dims, "nibWidth");
-  const nibH = num(dims, "nibHeight");
+  const nibW = num(dims, "shearNibWidth", num(dims, "nibWidth"));
+  const nibH = num(dims, "shearNibHeight", num(dims, "nibHeight"));
   const ro = OD / 2;
   const ri = ID / 2;
 
@@ -354,8 +354,48 @@ function buildCircular(
   const vertNote = zoneCallout(bars, /VERTICAL|LONGITUDIN|MAIN/);
   if (vertNote) sec.push(text(0, totalH * 0.5, `Vert ${vertNote}`, OD * 0.05));
 
-  const views = [makeView("PLAN", plan), makeView("SECTION A-A", sec)];
-  return views;
+  // ELEVATION (external face — hidden bore dashed, ring bars, openings)
+  const elev: DrawEntity[] = [];
+  const elevTopRo = element.elementType === "cone_section" && topRo !== ro ? topRo : ro;
+  if (elevTopRo !== ro) {
+    elev.push({
+      type: "polyline",
+      layer: "CONCRETE",
+      closed: true,
+      points: [
+        [-ro, base],
+        [ro, base],
+        [elevTopRo, totalH],
+        [-elevTopRo, totalH],
+      ],
+    });
+  } else {
+    elev.push(rect(-ro, base, OD, H, "CONCRETE"));
+  }
+  if (base > 0) elev.push(rect(-ro, 0, OD, base, "CONCRETE"));
+  // hidden internal bore
+  elev.push(line(-ri, base, -elevTopRo + wall, totalH, "VOID", true));
+  elev.push(line(ri, base, elevTopRo - wall, totalH, "VOID", true));
+  // ring bars as horizontal dashed lines
+  const ringSp = num(dims, "ringSpacing", 200);
+  const nR = Math.max(2, Math.min(12, Math.round(H / ringSp)));
+  for (let i = 1; i < nR; i++) {
+    const y = base + (H * i) / nR;
+    elev.push(line(-ro, y, ro, y, "REBAR", true));
+  }
+  // openings on face
+  if (oc > 0 && od > 0)
+    elev.push(circle(0, base + H * 0.5, od / 2, "VOID", true));
+  if (nibW > 0 && nibH > 0)
+    elev.push(text(0, base + H * 0.5, `NIB ${nibW}×${nibH}`, OD * 0.05));
+  elev.push(...dimV(0, totalH, -ro - OD * 0.18, `${totalH} HT`));
+  elev.push(...dimH(-ro, ro, totalH + OD * 0.18, `⌀${OD}`));
+
+  return [
+    makeView("PLAN", plan),
+    makeView("ELEVATION", elev),
+    makeView("SECTION A-A", sec),
+  ];
 }
 
 // ---- Box / rectangular sectioned elements ----
@@ -370,6 +410,10 @@ function buildBox(
   const topT = num(dims, "topSlabThickness", wall);
   const botT = num(dims, "bottomSlabThickness", num(dims, "baseThickness", wall));
   const L = num(dims, "length", 1000);
+  const nibW = num(dims, "shearNibWidth", num(dims, "nibWidth"));
+  const nibH = num(dims, "shearNibHeight", num(dims, "nibHeight"));
+  const oc = num(dims, "openingCount");
+  const od = num(dims, "openingDiameter");
 
   const OW = IW + 2 * wall;
   const OH = IH + topT + botT;
@@ -387,7 +431,15 @@ function buildBox(
   sec.push(...dimV(0, OH, -OW * 0.14, `${OH} O/H`));
   sec.push(text(wall / 2, OH + OW * 0.04, `WT ${wall}`, OW * 0.045));
   const wn = zoneCallout(bars, /WALL|VERTICAL|MAIN/);
-  if (wn) sec.push(text(OW / 2, OH * 0.5, `Wall ${wn}`, OW * 0.045));
+  if (wn) sec.push(text(OW / 2, OH * 0.6, `Wall ${wn}`, OW * 0.045));
+  const sln = zoneCallout(bars, /SLAB|TOP|BOTTOM|HORIZONTAL|DISTRIBUT/);
+  if (sln) sec.push(text(OW / 2, botT * 0.5 || OH * 0.06, `Slab ${sln}`, OW * 0.045));
+  // shear nib (internal ledge)
+  if (nibW > 0 && nibH > 0) {
+    sec.push(rect(wall, botT + IH * 0.5, nibW, nibH, "CONCRETE"));
+    sec.push(rect(OW - wall - nibW, botT + IH * 0.5, nibW, nibH, "CONCRETE"));
+    sec.push(text(OW / 2, botT + IH * 0.5 + nibH * 2, `NIB ${nibW}×${nibH}`, OW * 0.045));
+  }
 
   // PLAN (looking down — length × outer width)
   const plan: DrawEntity[] = [];
@@ -396,7 +448,32 @@ function buildBox(
   plan.push(...dimH(0, L, OW + L * 0.1, `${L} LENGTH`));
   plan.push(...dimV(0, OW, -L * 0.06, `${OW}`));
 
-  return [makeView("SECTION A-A", sec), makeView("PLAN", plan)];
+  // ELEVATION (side view — length × outer height, hidden bore dashed)
+  const elev: DrawEntity[] = [];
+  elev.push(rect(0, 0, L, OH, "CONCRETE"));
+  elev.push(line(0, botT, L, botT, "VOID", true));
+  elev.push(line(0, botT + IH, L, botT + IH, "VOID", true));
+  // longitudinal bars
+  elev.push(line(c, c, L - c, c, "REBAR", true));
+  elev.push(line(c, OH - c, L - c, OH - c, "REBAR", true));
+  // openings on the side face
+  if (oc > 0 && od > 0) {
+    for (let i = 0; i < oc; i++) {
+      const x = (L * (i + 1)) / (oc + 1);
+      elev.push(circle(x, OH * 0.5, od / 2, "VOID", true));
+    }
+    elev.push(text(L / 2, OH + L * 0.05, `${oc} no. openings ⌀${od}`, OH * 0.05));
+  }
+  const ln = zoneCallout(bars, /LONGITUDIN|DISTRIBUT|MAIN/);
+  if (ln) elev.push(text(L / 2, OH * 0.5, `Long. ${ln}`, OH * 0.05));
+  elev.push(...dimH(0, L, OH + L * 0.1, `${L} LENGTH`));
+  elev.push(...dimV(0, OH, -L * 0.06, `${OH} O/H`));
+
+  return [
+    makeView("PLAN", plan),
+    makeView("ELEVATION", elev),
+    makeView("SECTION A-A", sec),
+  ];
 }
 
 // ---- Linear / panel elements (beams, columns, slabs, panels, piles) ----
@@ -409,6 +486,12 @@ function buildPanel(
   const W = num(dims, "width", num(dims, "externalDiameter", 400));
   const Tk = num(dims, "thickness", num(dims, "height", num(dims, "width", 400)));
   const c = element.cover;
+  const nibW = num(dims, "shearNibWidth", num(dims, "nibWidth"));
+  const nibH = num(dims, "shearNibHeight", num(dims, "nibHeight"));
+  const oc = num(dims, "openingCount");
+  const od = num(dims, "openingDiameter");
+  const ow = num(dims, "openingWidth");
+  const oh = num(dims, "openingHeight");
 
   // ELEVATION (length × depth)
   const elev: DrawEntity[] = [];
@@ -422,6 +505,31 @@ function buildPanel(
     const x = c + ((L - 2 * c) * i) / nLink;
     elev.push(rect(x, c, 1, depth - 2 * c, "REBAR", true));
   }
+  // openings on the face
+  if (oc > 0 && (od > 0 || (ow > 0 && oh > 0))) {
+    for (let i = 0; i < oc; i++) {
+      const x = (L * (i + 1)) / (oc + 1);
+      if (ow > 0 && oh > 0) {
+        elev.push(rect(x - ow / 2, depth * 0.5 - oh / 2, ow, oh, "VOID", true));
+      } else {
+        elev.push(circle(x, depth * 0.5, od / 2, "VOID", true));
+      }
+    }
+    const label =
+      ow > 0 && oh > 0
+        ? `${oc} no. openings ${ow}×${oh}`
+        : `${oc} no. openings ⌀${od}`;
+    elev.push(text(L / 2, depth + L * 0.03, label, depth * 0.06));
+  }
+  // shear nib / corbel at end
+  if (nibW > 0 && nibH > 0) {
+    elev.push(rect(L, depth * 0.5 - nibH / 2, nibW, nibH, "CONCRETE"));
+    elev.push(
+      text(L + nibW, depth * 0.5 + nibH, `NIB ${nibW}×${nibH}`, depth * 0.06, "end"),
+    );
+  }
+  const en = zoneCallout(bars, /MAIN|LONGITUDIN|BOTTOM|TOP/);
+  if (en) elev.push(text(L / 2, depth * 0.5, `Main ${en}`, depth * 0.06));
   elev.push(...dimH(0, L, depth + L * 0.06, `${L} LENGTH`));
   elev.push(...dimV(0, depth, -L * 0.04, `${depth}`));
 
@@ -441,9 +549,26 @@ function buildPanel(
   sec.push(...dimH(0, W, depth + W * 0.18, `${W} WIDTH`));
   sec.push(...dimV(0, depth, -W * 0.18, `${depth} DEPTH`));
   const mn = zoneCallout(bars, /MAIN|LONGITUDIN|BOTTOM|TOP/);
-  if (mn) sec.push(text(W / 2, depth * 0.5, mn, W * 0.08));
+  if (mn) sec.push(text(W / 2, depth * 0.45, mn, W * 0.08));
+  const lk = zoneCallout(bars, /LINK|STIRRUP|SHEAR|TIE/);
+  if (lk) sec.push(text(W / 2, depth * 0.7, `Links ${lk}`, W * 0.07));
 
-  return [makeView("ELEVATION", elev), makeView("SECTION A-A", sec)];
+  // PLAN (top view — length × width)
+  const plan: DrawEntity[] = [];
+  plan.push(rect(0, 0, L, W, "CONCRETE"));
+  const nMain = Math.max(2, Math.min(8, Math.round(W / 150)));
+  for (let i = 0; i < nMain; i++) {
+    const y = c + ((W - 2 * c) * i) / Math.max(1, nMain - 1);
+    plan.push(line(c, y, L - c, y, "REBAR", true));
+  }
+  plan.push(...dimH(0, L, W + L * 0.05, `${L} LENGTH`));
+  plan.push(...dimV(0, W, -L * 0.04, `${W} WIDTH`));
+
+  return [
+    makeView("ELEVATION", elev),
+    makeView("PLAN", plan),
+    makeView("SECTION A-A", sec),
+  ];
 }
 
 function buildGeneric(dims: Record<string, unknown>): DrawView[] {
