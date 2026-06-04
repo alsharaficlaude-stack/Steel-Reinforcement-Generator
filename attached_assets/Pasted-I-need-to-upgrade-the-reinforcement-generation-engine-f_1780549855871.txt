@@ -1,0 +1,297 @@
+I need to upgrade the reinforcement generation engine for precast concrete elements.
+
+Current version only generates a simple cylindrical cage with vertical bars and circular rings.
+
+The new engine must generate complete engineering reinforcement according to precast concrete production standards.
+
+Supported Elements
+Circular Manhole Base Units
+Circular Manhole Risers
+Cone Sections
+Catch Pits
+Box Culverts
+Chambers
+Rectangular Utility Chambers
+Pipe Headwalls
+Custom Precast Elements
+Input Parameters
+
+Element Type
+
+Geometry:
+
+Internal Diameter
+External Diameter
+Height
+Wall Thickness
+Base Thickness
+Top Slab Thickness
+Shear Nib Width
+Shear Nib Height
+Number of Openings
+Opening Diameter
+Opening Elevation
+
+Materials:
+
+Concrete Grade
+Steel Grade
+Concrete Cover
+
+Reinforcement Rules:
+
+Vertical Bar Diameter
+Vertical Bar Spacing
+Ring Diameter
+Ring Spacing
+Base Top Mesh Diameter
+Base Bottom Mesh Diameter
+Nib Reinforcement Diameter
+Manhole Base Unit Requirements
+
+Generate:
+
+1. Wall Reinforcement
+
+Inner Vertical Bars
+
+Outer Vertical Bars
+
+Circular Rings / Links
+
+Automatic quantity calculation
+
+Automatic spacing calculation
+
+Automatic lap lengths
+
+2. Base Slab Reinforcement
+
+Bottom Layer
+
+Top Layer
+
+Radial Bars
+
+Circumferential Bars
+
+Automatic bar count
+
+Automatic bar lengths
+
+Automatic weight
+
+3. Shear Nib Reinforcement
+
+Generate nib automatically whenever:
+
+Nib Width > 0
+
+Nib Height > 0
+
+Create:
+
+U-bars
+L-bars
+Closed stirrups
+Development hooks
+
+Calculate:
+
+Quantity
+Length
+Weight
+
+Display in BBS
+
+4. Opening Reinforcement
+
+For every pipe opening:
+
+Generate trimming bars
+
+Generate extra reinforcement around opening
+
+Generate U-bars
+
+Generate additional rings
+
+Adjust interrupted bars automatically
+
+5. Lifting Reinforcement
+
+Generate lifting anchor reinforcement
+
+Generate anchor support bars
+
+Generate local strengthening bars
+
+6. Embedded Items
+
+Support:
+
+Lifting Anchors
+Cast-in Plates
+Inserts
+Connection Sleeves
+
+Show in model
+
+Automatic BBS Generator
+
+Generate full Bar Bending Schedule.
+
+Columns:
+
+Mark No.
+Bar Type
+Bar Diameter
+Shape Code
+Quantity
+Length
+Unit Weight
+Total Weight
+Bending Dimensions
+Remarks
+
+Support shape codes:
+
+Straight
+L Shape
+U Shape
+Closed Link
+Circular Ring
+Custom Shapes
+
+Calculate total steel weight.
+
+Generate summary:
+
+T10 Total
+T12 Total
+T16 Total
+T20 Total
+T25 Total
+
+Grand Total Weight
+
+Drawing Generation
+
+Generate:
+
+PLAN VIEW
+
+SECTION VIEW
+
+ELEVATION VIEW
+
+Dimensions
+
+Bar Callouts
+
+Spacing Labels
+
+Diameter Labels
+
+Nib Details
+
+Opening Details
+
+Reinforcement Notes
+
+BBS Table
+
+Production Drawing Layout
+
+Output should resemble professional precast shop drawings.
+
+3D Model
+
+Update 3D viewer to show:
+
+Concrete Geometry
+
+Inner Cage
+
+Outer Cage
+
+Base Reinforcement
+
+Shear Nib Reinforcement
+
+Opening Reinforcement
+
+Lifting Reinforcement
+
+Toggle visibility:
+
+Concrete
+Main Bars
+Rings
+Base Steel
+Nib Steel
+Openings
+Lifting Steel
+
+Engineering Rules
+
+Concrete Cover:
+40 mm default
+
+Lap Length:
+50 × Bar Diameter
+
+Minimum Ring Spacing:
+150 mm
+
+Maximum Ring Spacing:
+300 mm
+
+Minimum Vertical Bars:
+8
+
+Automatic bar distribution around circumference
+
+Automatic collision checking
+
+Automatic opening clash detection
+
+Automatic quantity recalculation after geometry changes
+
+AI Assistant
+
+Add AI validation:
+
+Check missing reinforcement
+
+Check missing shear nib steel
+
+Check missing base reinforcement
+
+Check spacing violations
+
+Check cover violations
+
+Check lap length violations
+
+Display warnings before publishing.
+
+Export
+
+Export:
+
+PDF Production Drawing
+
+Excel BBS
+
+CSV BBS
+
+DXF Reinforcement Drawing
+
+JSON Reinforcement Data
+
+Priority:
+
+Engineering accuracy is more important than graphics.
+
+Every generated precast element must include all reinforcement components required for production, especially base slab reinforcement, shear nib reinforcement, lifting reinforcement, and opening reinforcement.
