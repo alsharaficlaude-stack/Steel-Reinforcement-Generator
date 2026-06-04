@@ -1,0 +1,480 @@
+import type { Element, ReinforcementBar } from "@workspace/api-client-react";
+
+export type Pt = [number, number];
+
+export type Layer = "CONCRETE" | "REBAR" | "TEXT" | "DIM" | "VOID";
+
+export interface DrawEntity {
+  type: "line" | "circle" | "polyline" | "text";
+  layer: Layer;
+  x1?: number;
+  y1?: number;
+  x2?: number;
+  y2?: number;
+  cx?: number;
+  cy?: number;
+  r?: number;
+  points?: Pt[];
+  closed?: boolean;
+  tx?: number;
+  ty?: number;
+  text?: string;
+  size?: number;
+  anchor?: "start" | "middle" | "end";
+  dashed?: boolean;
+  weight?: number;
+}
+
+export interface DrawView {
+  name: string;
+  entities: DrawEntity[];
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
+
+export interface DrawingModel {
+  title: string;
+  subtitle: string;
+  views: DrawView[];
+  notes: string[];
+  bbsAvailable: boolean;
+}
+
+const CIRCULAR = new Set([
+  "pipe",
+  "jacking_pipe",
+  "manhole_ring",
+  "manhole_base",
+  "chamber",
+  "catch_pit",
+  "cone_section",
+]);
+
+const BOX = new Set([
+  "box_culvert",
+  "rectangular_utility_chamber",
+  "u_drain",
+  "l_wall",
+  "tunnel_segment",
+]);
+
+function num(dims: Record<string, unknown>, key: string, dflt = 0): number {
+  const v = Number(dims[key]);
+  return Number.isFinite(v) && v !== 0 ? v : dflt;
+}
+
+function boundsOf(entities: DrawEntity[]): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const acc = (x: number, y: number) => {
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  for (const e of entities) {
+    if (e.type === "line") {
+      acc(e.x1!, e.y1!);
+      acc(e.x2!, e.y2!);
+    } else if (e.type === "circle") {
+      acc(e.cx! - e.r!, e.cy! - e.r!);
+      acc(e.cx! + e.r!, e.cy! + e.r!);
+    } else if (e.type === "polyline") {
+      for (const [x, y] of e.points!) acc(x, y);
+    } else if (e.type === "text") {
+      acc(e.tx!, e.ty!);
+    }
+  }
+  if (!Number.isFinite(minX)) {
+    minX = 0;
+    minY = 0;
+    maxX = 1;
+    maxY = 1;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+function makeView(name: string, entities: DrawEntity[]): DrawView {
+  return { name, entities, ...boundsOf(entities) };
+}
+
+function line(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  layer: Layer = "CONCRETE",
+  dashed = false,
+): DrawEntity {
+  return { type: "line", layer, x1, y1, x2, y2, dashed };
+}
+
+function circle(
+  cx: number,
+  cy: number,
+  r: number,
+  layer: Layer = "CONCRETE",
+  dashed = false,
+): DrawEntity {
+  return { type: "circle", layer, cx, cy, r, dashed };
+}
+
+function rect(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  layer: Layer = "CONCRETE",
+  dashed = false,
+): DrawEntity {
+  return {
+    type: "polyline",
+    layer,
+    closed: true,
+    dashed,
+    points: [
+      [x, y],
+      [x + w, y],
+      [x + w, y + h],
+      [x, y + h],
+    ],
+  };
+}
+
+function text(
+  tx: number,
+  ty: number,
+  t: string,
+  size = 60,
+  anchor: "start" | "middle" | "end" = "middle",
+  layer: Layer = "TEXT",
+): DrawEntity {
+  return { type: "text", layer, tx, ty, text: t, size, anchor };
+}
+
+// Horizontal dimension below a span (y is the dimension line position).
+function dimH(
+  x1: number,
+  x2: number,
+  y: number,
+  label: string,
+  size = 60,
+): DrawEntity[] {
+  const tick = size * 0.6;
+  return [
+    line(x1, y, x2, y, "DIM"),
+    line(x1, y - tick, x1, y + tick, "DIM"),
+    line(x2, y - tick, x2, y + tick, "DIM"),
+    text((x1 + x2) / 2, y - size * 0.4, label, size, "middle", "DIM"),
+  ];
+}
+
+// Vertical dimension to the side (x is the dimension line position).
+function dimV(
+  y1: number,
+  y2: number,
+  x: number,
+  label: string,
+  size = 60,
+): DrawEntity[] {
+  const tick = size * 0.6;
+  return [
+    line(x, y1, x, y2, "DIM"),
+    line(x - tick, y1, x + tick, y1, "DIM"),
+    line(x - tick, y2, x + tick, y2, "DIM"),
+    text(x - size * 0.4, (y1 + y2) / 2, label, size, "middle", "DIM"),
+  ];
+}
+
+interface ZoneInfo {
+  zone: string;
+  diameter: number;
+  spacing: number | null;
+  barMark: string;
+  count: number;
+}
+
+function summariseZones(bars: ReinforcementBar[]): ZoneInfo[] {
+  const map = new Map<string, ZoneInfo>();
+  for (const b of bars) {
+    const key = (b.zone || b.barType || "MAIN").toUpperCase();
+    const existing = map.get(key);
+    if (existing) {
+      existing.count += b.quantity;
+    } else {
+      map.set(key, {
+        zone: key,
+        diameter: b.diameter,
+        spacing: b.spacing ?? null,
+        barMark: b.barMark,
+        count: b.quantity,
+      });
+    }
+  }
+  return [...map.values()];
+}
+
+function callout(z: ZoneInfo): string {
+  const sp = z.spacing ? ` @ ${z.spacing}` : "";
+  return `${z.barMark}: T${z.diameter}${sp} — ${z.zone.replace(/_/g, " ")}`;
+}
+
+function zoneCallout(bars: ReinforcementBar[], match: RegExp): string | null {
+  const z = summariseZones(bars).find((s) => match.test(s.zone));
+  return z ? `T${z.diameter}${z.spacing ? ` @ ${z.spacing}` : ""}` : null;
+}
+
+function buildNotes(
+  element: Element,
+  dims: Record<string, unknown>,
+  bars: ReinforcementBar[],
+): string[] {
+  const notes: string[] = [];
+  notes.push(`Concrete grade: ${element.concreteGrade}`);
+  notes.push(`Nominal cover: ${element.cover} mm`);
+  notes.push("Reinforcement to BS 8666:2020. All dimensions in mm.");
+  if (element.concreteVolume != null)
+    notes.push(`Concrete volume: ${element.concreteVolume.toFixed(3)} m³`);
+  if (element.steelWeight != null)
+    notes.push(`Steel weight: ${element.steelWeight.toFixed(1)} kg`);
+  const oc = num(dims, "openingCount");
+  const od = num(dims, "openingDiameter");
+  if (oc > 0 && od > 0) notes.push(`${oc} no. openings ⌀${od} mm.`);
+  for (const z of summariseZones(bars)) notes.push(callout(z));
+  return notes;
+}
+
+// ---- Circular elements (pipes, rings, chambers, cones) ----
+function buildCircular(
+  element: Element,
+  dims: Record<string, unknown>,
+  bars: ReinforcementBar[],
+): DrawView[] {
+  const OD = num(dims, "externalDiameter", 1200);
+  const ID = num(dims, "internalDiameter", OD * 0.8);
+  const wall = num(dims, "wallThickness", (OD - ID) / 2 || 100);
+  const H = num(dims, "height", 1000);
+  const base = num(dims, "baseThickness", element.elementType === "manhole_base" ? 200 : 0);
+  const topDia = num(dims, "topDiameter", element.elementType === "cone_section" ? OD * 0.6 : OD);
+  const nibW = num(dims, "nibWidth");
+  const nibH = num(dims, "nibHeight");
+  const ro = OD / 2;
+  const ri = ID / 2;
+
+  // PLAN
+  const plan: DrawEntity[] = [];
+  plan.push(circle(0, 0, ro, "CONCRETE"));
+  plan.push(circle(0, 0, ri, "VOID"));
+  // ring rebar (mid-wall)
+  plan.push(circle(0, 0, (ro + ri) / 2, "REBAR", true));
+  // vertical bars as dots around the centreline
+  const nVert = Math.max(8, Math.round((Math.PI * (ro + ri)) / 150));
+  const rb = (ro + ri) / 2;
+  for (let i = 0; i < nVert; i++) {
+    const a = (2 * Math.PI * i) / nVert;
+    plan.push(circle(rb * Math.cos(a), rb * Math.sin(a), Math.max(12, OD * 0.012), "REBAR"));
+  }
+  // openings in plan
+  const oc = num(dims, "openingCount");
+  const od = num(dims, "openingDiameter");
+  if (oc > 0 && od > 0) {
+    for (let i = 0; i < oc; i++) {
+      const a = (2 * Math.PI * i) / oc;
+      plan.push(circle(rb * Math.cos(a), rb * Math.sin(a), od / 2, "VOID", true));
+    }
+  }
+  plan.push(...dimH(-ro, ro, ro + OD * 0.18, `⌀${OD} O/D`));
+  plan.push(...dimH(-ri, ri, ri + ID * 0.12, `⌀${ID} I/D`));
+  const ringNote = zoneCallout(bars, /RING|CIRCUMFERENTIAL|LINK|HELI/);
+  if (ringNote) plan.push(text(0, -ro - OD * 0.12, `Rings ${ringNote}`, OD * 0.06));
+
+  // SECTION (vertical cut through the wall + base)
+  const sec: DrawEntity[] = [];
+  const totalH = H + base;
+  // left wall, right wall, base slab
+  const leftOuter = -ro;
+  const rightOuter = ro;
+  // taper for cone
+  const topRo = topDia / 2;
+  if (element.elementType === "cone_section" && topRo !== ro) {
+    sec.push({
+      type: "polyline",
+      layer: "CONCRETE",
+      closed: true,
+      points: [
+        [-ro, base],
+        [-ri, base],
+        [-topRo + wall, totalH],
+        [-topRo, totalH],
+      ],
+    });
+    sec.push({
+      type: "polyline",
+      layer: "CONCRETE",
+      closed: true,
+      points: [
+        [ro, base],
+        [ri, base],
+        [topRo - wall, totalH],
+        [topRo, totalH],
+      ],
+    });
+  } else {
+    sec.push(rect(leftOuter, base, wall, H, "CONCRETE"));
+    sec.push(rect(rightOuter - wall, base, wall, H, "CONCRETE"));
+    // vertical bars in each wall
+    sec.push(line(leftOuter + wall / 2, base, leftOuter + wall / 2, totalH, "REBAR", true));
+    sec.push(line(rightOuter - wall / 2, base, rightOuter - wall / 2, totalH, "REBAR", true));
+  }
+  if (base > 0) {
+    sec.push(rect(leftOuter, 0, OD, base, "CONCRETE"));
+    // base mesh
+    sec.push(line(leftOuter + wall, base * 0.3, rightOuter - wall, base * 0.3, "REBAR", true));
+    sec.push(line(leftOuter + wall, base * 0.7, rightOuter - wall, base * 0.7, "REBAR", true));
+  }
+  // shear nib (internal ledge)
+  if (nibW > 0 && nibH > 0) {
+    sec.push(rect(leftOuter + wall, base + H * 0.5, nibW, nibH, "CONCRETE"));
+    sec.push(rect(rightOuter - wall - nibW, base + H * 0.5, nibW, nibH, "CONCRETE"));
+    sec.push(text(0, base + H * 0.5 + nibH * 2, `SHEAR NIB ${nibW}×${nibH}`, OD * 0.05));
+  }
+  sec.push(...dimV(0, totalH, leftOuter - OD * 0.18, `${totalH} HT`));
+  sec.push(...dimH(leftOuter, rightOuter, totalH + OD * 0.18, `⌀${OD}`));
+  if (wall > 0)
+    sec.push(text(leftOuter + wall / 2, totalH + OD * 0.05, `WT ${wall}`, OD * 0.05));
+  const vertNote = zoneCallout(bars, /VERTICAL|LONGITUDIN|MAIN/);
+  if (vertNote) sec.push(text(0, totalH * 0.5, `Vert ${vertNote}`, OD * 0.05));
+
+  const views = [makeView("PLAN", plan), makeView("SECTION A-A", sec)];
+  return views;
+}
+
+// ---- Box / rectangular sectioned elements ----
+function buildBox(
+  element: Element,
+  dims: Record<string, unknown>,
+  bars: ReinforcementBar[],
+): DrawView[] {
+  const IW = num(dims, "internalWidth", num(dims, "width", 1000));
+  const IH = num(dims, "internalHeight", num(dims, "height", 1000));
+  const wall = num(dims, "wallThickness", 150);
+  const topT = num(dims, "topSlabThickness", wall);
+  const botT = num(dims, "bottomSlabThickness", num(dims, "baseThickness", wall));
+  const L = num(dims, "length", 1000);
+
+  const OW = IW + 2 * wall;
+  const OH = IH + topT + botT;
+
+  // SECTION (cross-section of the box)
+  const sec: DrawEntity[] = [];
+  sec.push(rect(0, 0, OW, OH, "CONCRETE"));
+  sec.push(rect(wall, botT, IW, IH, "VOID"));
+  // rebar loop inside walls/slabs
+  const c = element.cover;
+  sec.push(rect(c, c, OW - 2 * c, OH - 2 * c, "REBAR", true));
+  sec.push(rect(wall - c, botT - c, IW + 2 * c, IH + 2 * c, "REBAR", true));
+  sec.push(...dimH(0, OW, OH + OW * 0.14, `${OW} O/W`));
+  sec.push(...dimH(wall, wall + IW, botT - botT * 0.5 - OW * 0.06, `${IW} I/W`));
+  sec.push(...dimV(0, OH, -OW * 0.14, `${OH} O/H`));
+  sec.push(text(wall / 2, OH + OW * 0.04, `WT ${wall}`, OW * 0.045));
+  const wn = zoneCallout(bars, /WALL|VERTICAL|MAIN/);
+  if (wn) sec.push(text(OW / 2, OH * 0.5, `Wall ${wn}`, OW * 0.045));
+
+  // PLAN (looking down — length × outer width)
+  const plan: DrawEntity[] = [];
+  plan.push(rect(0, 0, L, OW, "CONCRETE"));
+  plan.push(rect(0, wall, L, IW, "VOID", true));
+  plan.push(...dimH(0, L, OW + L * 0.1, `${L} LENGTH`));
+  plan.push(...dimV(0, OW, -L * 0.06, `${OW}`));
+
+  return [makeView("SECTION A-A", sec), makeView("PLAN", plan)];
+}
+
+// ---- Linear / panel elements (beams, columns, slabs, panels, piles) ----
+function buildPanel(
+  element: Element,
+  dims: Record<string, unknown>,
+  bars: ReinforcementBar[],
+): DrawView[] {
+  const L = num(dims, "length", num(dims, "height", 2000));
+  const W = num(dims, "width", num(dims, "externalDiameter", 400));
+  const Tk = num(dims, "thickness", num(dims, "height", num(dims, "width", 400)));
+  const c = element.cover;
+
+  // ELEVATION (length × depth)
+  const elev: DrawEntity[] = [];
+  const depth = num(dims, "height", Tk);
+  elev.push(rect(0, 0, L, depth, "CONCRETE"));
+  elev.push(line(c, c, L - c, c, "REBAR", true));
+  elev.push(line(c, depth - c, L - c, depth - c, "REBAR", true));
+  // stirrups
+  const nLink = Math.max(2, Math.round(L / 250));
+  for (let i = 0; i <= nLink; i++) {
+    const x = c + ((L - 2 * c) * i) / nLink;
+    elev.push(rect(x, c, 1, depth - 2 * c, "REBAR", true));
+  }
+  elev.push(...dimH(0, L, depth + L * 0.06, `${L} LENGTH`));
+  elev.push(...dimV(0, depth, -L * 0.04, `${depth}`));
+
+  // SECTION (width × depth)
+  const sec: DrawEntity[] = [];
+  sec.push(rect(0, 0, W, depth, "CONCRETE"));
+  sec.push(rect(c, c, W - 2 * c, depth - 2 * c, "REBAR", true));
+  // corner bars
+  for (const [bx, by] of [
+    [c, c],
+    [W - c, c],
+    [c, depth - c],
+    [W - c, depth - c],
+  ] as Pt[]) {
+    sec.push(circle(bx, by, Math.max(10, W * 0.03), "REBAR"));
+  }
+  sec.push(...dimH(0, W, depth + W * 0.18, `${W} WIDTH`));
+  sec.push(...dimV(0, depth, -W * 0.18, `${depth} DEPTH`));
+  const mn = zoneCallout(bars, /MAIN|LONGITUDIN|BOTTOM|TOP/);
+  if (mn) sec.push(text(W / 2, depth * 0.5, mn, W * 0.08));
+
+  return [makeView("ELEVATION", elev), makeView("SECTION A-A", sec)];
+}
+
+function buildGeneric(dims: Record<string, unknown>): DrawView[] {
+  const L = num(dims, "length", num(dims, "width", 1000));
+  const H = num(dims, "height", num(dims, "thickness", 1000));
+  const v: DrawEntity[] = [];
+  v.push(rect(0, 0, L, H, "CONCRETE"));
+  v.push(...dimH(0, L, H + L * 0.1, `${L}`));
+  v.push(...dimV(0, H, -L * 0.08, `${H}`));
+  v.push(text(L / 2, H / 2, "CUSTOM ELEMENT", L * 0.06));
+  return [makeView("ELEVATION", v)];
+}
+
+export function computeDrawingModel(
+  element: Element,
+  bars: ReinforcementBar[],
+): DrawingModel {
+  const dims = (element.dimensions ?? {}) as Record<string, unknown>;
+  let views: DrawView[];
+  if (CIRCULAR.has(element.elementType)) views = buildCircular(element, dims, bars);
+  else if (BOX.has(element.elementType)) views = buildBox(element, dims, bars);
+  else if (element.elementType === "custom") views = buildGeneric(dims);
+  else views = buildPanel(element, dims, bars);
+
+  return {
+    title: element.name,
+    subtitle: `${element.elementType.replace(/_/g, " ").toUpperCase()}  ·  ${
+      element.drawingNumber ? `DWG ${element.drawingNumber}  ·  ` : ""
+    }REV ${element.revision}`,
+    views,
+    notes: buildNotes(element, dims, bars),
+    bbsAvailable: bars.length > 0,
+  };
+}

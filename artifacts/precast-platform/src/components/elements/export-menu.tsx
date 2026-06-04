@@ -1,0 +1,125 @@
+import { useState } from "react";
+import {
+  Element,
+  ReinforcementBar,
+  BBSResult,
+  Settings,
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { FileDown, FileText, Sheet, FileJson, PenTool, Loader2 } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { computeDrawingModel } from "@/lib/drawing/geometry";
+import { buildDrawingDxf } from "@/lib/drawing/dxf";
+import { downloadText, safeFileName } from "@/lib/drawing/download";
+import {
+  exportBbsCsv,
+  exportBbsExcel,
+  exportReinforcementJson,
+} from "@/lib/drawing/bbs-export";
+import { exportProductionPdf } from "@/lib/drawing/pdf";
+
+interface Props {
+  element: Element;
+  bars: ReinforcementBar[];
+  bbs?: BBSResult;
+  settings?: Settings;
+  size?: "sm" | "default";
+}
+
+export default function ExportMenu({ element, bars, bbs, settings, size = "sm" }: Props) {
+  const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
+
+  const guardBbs = (): BBSResult | null => {
+    if (!bbs || bbs.rows.length === 0) {
+      toast({
+        title: "No BBS data",
+        description: "Generate the Bar Bending Schedule first.",
+        variant: "destructive",
+      });
+      return null;
+    }
+    return bbs;
+  };
+
+  const handlePdf = async () => {
+    setBusy(true);
+    try {
+      await exportProductionPdf(element, bars, bbs, settings);
+      toast({ title: "Exported", description: "Production drawing PDF downloaded." });
+    } catch (e) {
+      toast({
+        title: "Export failed",
+        description: e instanceof Error ? e.message : "Could not generate PDF.",
+        variant: "destructive",
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDxf = () => {
+    const model = computeDrawingModel(element, bars);
+    downloadText(
+      buildDrawingDxf(model),
+      `drawing_${safeFileName(element.name)}.dxf`,
+      "application/dxf",
+    );
+    toast({ title: "Exported", description: "DXF reinforcement drawing downloaded." });
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size={size} disabled={busy}>
+          {busy ? (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          ) : (
+            <FileDown className="w-4 h-4 mr-2" />
+          )}
+          Export
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>Drawings</DropdownMenuLabel>
+        <DropdownMenuItem onClick={handlePdf} disabled={busy}>
+          <FileText className="w-4 h-4 mr-2" /> Production Drawing (PDF)
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={handleDxf}>
+          <PenTool className="w-4 h-4 mr-2" /> Reinforcement (DXF)
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Bar Bending Schedule</DropdownMenuLabel>
+        <DropdownMenuItem
+          onClick={() => {
+            const b = guardBbs();
+            if (b) exportBbsExcel(b, element, settings);
+          }}
+        >
+          <Sheet className="w-4 h-4 mr-2" /> BBS (Excel)
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => {
+            const b = guardBbs();
+            if (b) exportBbsCsv(b, element, settings);
+          }}
+        >
+          <Sheet className="w-4 h-4 mr-2" /> BBS (CSV)
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Data</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => exportReinforcementJson(element, bars, bbs)}>
+          <FileJson className="w-4 h-4 mr-2" /> Reinforcement (JSON)
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

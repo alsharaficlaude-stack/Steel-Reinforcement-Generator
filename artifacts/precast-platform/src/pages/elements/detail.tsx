@@ -2,11 +2,12 @@ import { useGetElement, getGetElementQueryKey } from "@workspace/api-client-reac
 import { useParams, Link, useLocation } from "wouter";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, Box, DraftingCompass, Table2, Layers, Cpu, Anchor, Pencil } from "lucide-react";
+import { ArrowLeft, Box, DraftingCompass, Table2, Layers, Cpu, Anchor, Pencil, FileText } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import ElementOverview from "@/components/elements/element-overview";
 import ElementReinforcement from "@/components/elements/element-reinforcement";
 import ElementBBS from "@/components/elements/element-bbs";
+import ElementDrawing from "@/components/elements/element-drawing";
 import ElementLifting from "@/components/elements/element-lifting";
 import ElementEmbeddedItems from "@/components/elements/element-embedded-items";
 import ElementAIAssistant from "@/components/elements/element-ai-assistant";
@@ -63,6 +64,7 @@ export default function ElementDetail() {
           <TabsTrigger value="overview" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Box className="w-4 h-4 mr-2"/> Overview</TabsTrigger>
           <TabsTrigger value="reinforcement" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><DraftingCompass className="w-4 h-4 mr-2"/> Reinforcement</TabsTrigger>
           <TabsTrigger value="bbs" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Table2 className="w-4 h-4 mr-2"/> BBS</TabsTrigger>
+          <TabsTrigger value="drawing" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><FileText className="w-4 h-4 mr-2"/> Drawing</TabsTrigger>
           <TabsTrigger value="lifting" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Anchor className="w-4 h-4 mr-2"/> Lifting</TabsTrigger>
           <TabsTrigger value="embedded" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Layers className="w-4 h-4 mr-2"/> Embedded Items</TabsTrigger>
           <TabsTrigger value="ai" className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Cpu className="w-4 h-4 mr-2"/> AI Assistant</TabsTrigger>
@@ -77,6 +79,9 @@ export default function ElementDetail() {
           </TabsContent>
           <TabsContent value="bbs" className="h-full m-0">
             <ElementBBS element={element} />
+          </TabsContent>
+          <TabsContent value="drawing" className="h-full m-0">
+            <ElementDrawing element={element} />
           </TabsContent>
           <TabsContent value="lifting" className="h-full m-0">
             <ElementLifting element={element} />

@@ -1,11 +1,12 @@
-import { Element, useGetBBS, useGenerateBBS, getGetBBSQueryKey, useGetSettings, getGetSettingsQueryKey } from "@workspace/api-client-react";
+import { Element, useGetBBS, useGenerateBBS, getGetBBSQueryKey, useGetSettings, getGetSettingsQueryKey, useListReinforcement, getListReinforcementQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { RefreshCw, FileDown, Table2 } from "lucide-react";
+import { RefreshCw, Table2 } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
+import ExportMenu from "./export-menu";
 
 interface Props {
   element: Element;
@@ -18,6 +19,9 @@ export default function ElementBBS({ element }: Props) {
   
   const { data: settings } = useGetSettings({
     query: { queryKey: getGetSettingsQueryKey() },
+  });
+  const { data: bars } = useListReinforcement(element.id, {
+    query: { enabled: !!element.id, queryKey: getListReinforcementQueryKey(element.id) },
   });
   const generateBBS = useGenerateBBS();
   const { toast } = useToast();
@@ -132,10 +136,7 @@ export default function ElementBBS({ element }: Props) {
             <RefreshCw className={`w-4 h-4 mr-2 ${generateBBS.isPending ? 'animate-spin' : ''}`} />
             Regenerate
           </Button>
-          <Button size="sm">
-            <FileDown className="w-4 h-4 mr-2" />
-            Export PDF
-          </Button>
+          <ExportMenu element={element} bars={bars ?? []} bbs={bbs} settings={settings} />
         </div>
       </CardHeader>
       

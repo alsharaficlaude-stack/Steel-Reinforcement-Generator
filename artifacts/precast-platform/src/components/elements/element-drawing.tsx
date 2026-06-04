@@ -1,0 +1,79 @@
+import { useMemo } from "react";
+import {
+  Element,
+  useGetBBS,
+  getGetBBSQueryKey,
+  useListReinforcement,
+  getListReinforcementQueryKey,
+  useGetSettings,
+  getGetSettingsQueryKey,
+} from "@workspace/api-client-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { DraftingCompass } from "lucide-react";
+import { computeDrawingModel } from "@/lib/drawing/geometry";
+import { buildDrawingSvg } from "@/lib/drawing/svg";
+import ExportMenu from "./export-menu";
+
+interface Props {
+  element: Element;
+}
+
+export default function ElementDrawing({ element }: Props) {
+  const { data: bars, isLoading: barsLoading } = useListReinforcement(element.id, {
+    query: { enabled: !!element.id, queryKey: getListReinforcementQueryKey(element.id) },
+  });
+  const { data: bbs } = useGetBBS(element.id, {
+    query: { enabled: !!element.id, queryKey: getGetBBSQueryKey(element.id) },
+  });
+  const { data: settings } = useGetSettings({
+    query: { queryKey: getGetSettingsQueryKey() },
+  });
+
+  const { svg, viewLabel } = useMemo(() => {
+    const model = computeDrawingModel(element, bars ?? []);
+    return {
+      svg: buildDrawingSvg(model, { companyName: settings?.companyName }),
+      viewLabel: model.views.map((v) => v.name).join(" / ") || "Production Views",
+    };
+  }, [element, bars, settings?.companyName]);
+
+  return (
+    <Card className="h-full flex flex-col bg-card border-border shadow-sm overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between border-b border-border bg-muted/20">
+        <div className="flex items-center gap-3">
+          {settings?.companyLogo && (
+            <img
+              src={settings.companyLogo}
+              alt="Company logo"
+              className="h-9 w-9 object-contain rounded-sm border border-border bg-background"
+            />
+          )}
+          <div>
+            <CardTitle className="text-lg flex items-center gap-2">
+              <DraftingCompass className="w-5 h-5" /> Production Drawing
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-1">
+              {settings?.companyName ? `${settings.companyName} · ` : ""}{viewLabel} · BS 8666:2020
+            </p>
+          </div>
+        </div>
+        <ExportMenu element={element} bars={bars ?? []} bbs={bbs} settings={settings} />
+      </CardHeader>
+
+      <CardContent className="p-4 flex-1 overflow-auto bg-muted/10">
+        {barsLoading ? (
+          <div className="space-y-4">
+            <Skeleton className="h-8 w-1/3" />
+            <Skeleton className="h-96 w-full" />
+          </div>
+        ) : (
+          <div
+            className="mx-auto bg-white rounded-md shadow-sm border border-border max-w-[1190px]"
+            dangerouslySetInnerHTML={{ __html: svg }}
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
