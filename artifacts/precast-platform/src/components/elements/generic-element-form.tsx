@@ -19,30 +19,56 @@ export const geometrySchema = z.object({
     thickness: z.coerce.number().optional(),
     internalDiameter: z.coerce.number().optional(),
     externalDiameter: z.coerce.number().optional(),
+    topDiameter: z.coerce.number().optional(),
     wallThickness: z.coerce.number().optional(),
+    baseThickness: z.coerce.number().optional(),
     internalWidth: z.coerce.number().optional(),
     internalHeight: z.coerce.number().optional(),
     topSlabThickness: z.coerce.number().optional(),
     bottomSlabThickness: z.coerce.number().optional(),
     openingCount: z.coerce.number().int("Whole number").min(0, "Cannot be negative").optional(),
     openingDiameter: z.coerce.number().min(0, "Cannot be negative").optional(),
+    openingElevation: z.coerce.number().min(0, "Cannot be negative").optional(),
+    shearNibWidth: z.coerce.number().min(0, "Cannot be negative").optional(),
+    shearNibHeight: z.coerce.number().min(0, "Cannot be negative").optional(),
+    verticalBarDia: z.coerce.number().min(0).optional(),
+    verticalBarSpacing: z.coerce.number().min(0).optional(),
+    ringBarDia: z.coerce.number().min(0).optional(),
+    ringSpacing: z.coerce.number().min(0).optional(),
+    baseTopMeshDia: z.coerce.number().min(0).optional(),
+    baseBottomMeshDia: z.coerce.number().min(0).optional(),
+    nibBarDia: z.coerce.number().min(0).optional(),
+    steelGrade: z.string().optional(),
   }),
 });
 
 export type GeometryValues = z.infer<typeof geometrySchema>;
 
 export const CONCRETE_GRADES = ["C25/30", "C30/37", "C32/40", "C35/45", "C40/50", "C45/55", "C50/60"];
+export const STEEL_GRADES = ["B500A", "B500B", "B500C", "Grade 250 (mild)"];
 
 const FIELD_LABEL: Record<string, string> = {
   internalDiameter: "Internal Diameter",
   externalDiameter: "External Diameter",
+  topDiameter: "Top External Diameter",
   wallThickness: "Wall Thickness",
+  baseThickness: "Base Slab Thickness",
   internalWidth: "Internal Width",
   internalHeight: "Internal Height",
   topSlabThickness: "Top Slab Thickness",
   bottomSlabThickness: "Bottom Slab Thickness",
   openingCount: "Pipe Openings (qty)",
   openingDiameter: "Pipe Opening Ø",
+  openingElevation: "Opening Elevation",
+  shearNibWidth: "Shear Nib Width",
+  shearNibHeight: "Shear Nib Height",
+  verticalBarDia: "Vertical Bar Ø",
+  verticalBarSpacing: "Vertical Bar Spacing",
+  ringBarDia: "Ring Bar Ø",
+  ringSpacing: "Ring Spacing",
+  baseTopMeshDia: "Base Top Mesh Ø",
+  baseBottomMeshDia: "Base Bottom Mesh Ø",
+  nibBarDia: "Nib Bar Ø",
 };
 
 export function fieldLabel(key: string) {
@@ -58,16 +84,23 @@ export function fieldLabel(key: string) {
 export function getRelevantFields(type: string): string[] {
   switch (type) {
     case "box_culvert":
-      return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length"];
+      return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length", "openingCount", "openingDiameter"];
+    case "rectangular_utility_chamber":
+      return ["internalWidth", "internalHeight", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter"];
+    case "pipe_headwall":
+      return ["width", "height", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter"];
     case "beam":
       return ["width", "height", "length"];
     case "wall_panel":
     case "sandwich_panel":
       return ["width", "height", "thickness"];
     case "manhole_ring":
-      return ["internalDiameter", "externalDiameter", "height"];
+    case "cone_section":
+      return ["internalDiameter", "externalDiameter", "topDiameter", "height", "openingCount", "openingDiameter"];
     case "manhole_base":
-      return ["internalDiameter", "externalDiameter", "height", "openingCount", "openingDiameter"];
+    case "catch_pit":
+    case "chamber":
+      return ["internalDiameter", "externalDiameter", "height", "baseThickness", "openingCount", "openingDiameter", "openingElevation"];
     case "pile":
       return ["externalDiameter", "length"];
     case "tunnel_segment":
@@ -85,6 +118,23 @@ export function getRelevantFields(type: string): string[] {
     default:
       return ["length", "width", "height", "thickness"];
   }
+}
+
+const CIRCULAR_CHAMBERS = ["manhole_ring", "manhole_base", "cone_section", "catch_pit", "chamber"];
+const BASE_CHAMBERS = ["manhole_base", "catch_pit", "chamber"];
+const BOX_CHAMBERS = ["box_culvert", "rectangular_utility_chamber", "pipe_headwall"];
+
+/** Optional reinforcement-rule overrides shown for chamber-type elements. Blank = auto per BS8666. */
+export function getReinforcementFields(type: string): string[] {
+  if (CIRCULAR_CHAMBERS.includes(type)) {
+    const fields = ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing"];
+    if (BASE_CHAMBERS.includes(type)) fields.push("baseTopMeshDia", "baseBottomMeshDia", "shearNibWidth", "shearNibHeight", "nibBarDia");
+    return fields;
+  }
+  if (BOX_CHAMBERS.includes(type)) {
+    return ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing", "baseTopMeshDia", "baseBottomMeshDia"];
+  }
+  return [];
 }
 
 export interface GenericElementFormProps {
@@ -207,6 +257,56 @@ export default function GenericElementForm({
             />
           ))}
         </div>
+
+        {getReinforcementFields(elementType).length > 0 && (
+          <>
+            <h3 className="text-sm font-medium pt-4 border-t border-border text-muted-foreground uppercase tracking-wide">
+              Reinforcement Rules (optional — blank = auto per BS8666)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <FormField
+                control={form.control}
+                name="dimensions.steelGrade"
+                render={({ field: f }) => (
+                  <FormItem>
+                    <FormLabel>Steel Grade</FormLabel>
+                    <FormControl>
+                      <Select onValueChange={f.onChange} value={f.value ?? STEEL_GRADES[1]}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {STEEL_GRADES.map((g) => (
+                            <SelectItem key={g} value={g}>
+                              {g}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              {getReinforcementFields(elementType).map((key) => (
+                <FormField
+                  key={key}
+                  control={form.control}
+                  name={`dimensions.${key}` as `dimensions.length`}
+                  render={({ field: f }) => (
+                    <FormItem>
+                      <FormLabel>{fieldLabel(key)}</FormLabel>
+                      <FormControl>
+                        <Input type="number" {...f} value={f.value ?? ""} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              ))}
+            </div>
+          </>
+        )}
 
         <div className="flex justify-between pt-6 border-t border-border">
           <Button type="button" variant="outline" onClick={onBack}>

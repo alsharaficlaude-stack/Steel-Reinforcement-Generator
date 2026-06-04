@@ -155,7 +155,7 @@ export const ListElementsResponseItem = zod.object({
   "id": zod.number(),
   "projectId": zod.number().nullish(),
   "name": zod.string(),
-  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
+  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'cone_section', 'catch_pit', 'chamber', 'rectangular_utility_chamber', 'pipe_headwall', 'custom']),
   "drawingNumber": zod.string().nullish(),
   "revision": zod.string(),
   "concreteGrade": zod.string(),
@@ -183,7 +183,7 @@ export const CreateElementParams = zod.object({
 
 export const CreateElementBody = zod.object({
   "name": zod.string().min(1),
-  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
+  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'cone_section', 'catch_pit', 'chamber', 'rectangular_utility_chamber', 'pipe_headwall', 'custom']),
   "drawingNumber": zod.string().optional(),
   "concreteGrade": zod.string(),
   "cover": zod.number(),
@@ -224,7 +224,7 @@ export const ListAllElementsResponse = zod.array(ListAllElementsResponseItem)
 
 export const CreateStandaloneElementBody = zod.object({
   "name": zod.string().min(1),
-  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
+  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'cone_section', 'catch_pit', 'chamber', 'rectangular_utility_chamber', 'pipe_headwall', 'custom']),
   "drawingNumber": zod.string().optional(),
   "concreteGrade": zod.string(),
   "cover": zod.number(),
@@ -281,7 +281,7 @@ export const GetElementResponse = zod.object({
   "id": zod.number(),
   "projectId": zod.number().nullish(),
   "name": zod.string(),
-  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
+  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'cone_section', 'catch_pit', 'chamber', 'rectangular_utility_chamber', 'pipe_headwall', 'custom']),
   "drawingNumber": zod.string().nullish(),
   "revision": zod.string(),
   "concreteGrade": zod.string(),
@@ -319,7 +319,7 @@ export const UpdateElementResponse = zod.object({
   "id": zod.number(),
   "projectId": zod.number().nullish(),
   "name": zod.string(),
-  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'custom']),
+  "elementType": zod.enum(['beam', 'column', 'slab', 'hollow_core_slab', 'double_tee', 'wall_panel', 'sandwich_panel', 'staircase', 'pile', 'pipe', 'jacking_pipe', 'box_culvert', 'manhole_ring', 'manhole_base', 'u_drain', 'l_wall', 'tunnel_segment', 'cone_section', 'catch_pit', 'chamber', 'rectangular_utility_chamber', 'pipe_headwall', 'custom']),
   "drawingNumber": zod.string().nullish(),
   "revision": zod.string(),
   "concreteGrade": zod.string(),
@@ -488,6 +488,7 @@ export const GetBBSResponse = zod.object({
   "rows": zod.array(zod.object({
   "barMark": zod.string(),
   "element": zod.string(),
+  "barType": zod.string().optional(),
   "diameter": zod.number(),
   "shapeCode": zod.string(),
   "quantity": zod.number(),
@@ -500,7 +501,8 @@ export const GetBBSResponse = zod.object({
   "dimensionD": zod.number().nullish(),
   "totalLength": zod.number(),
   "unitWeight": zod.number(),
-  "totalWeight": zod.number()
+  "totalWeight": zod.number(),
+  "remarks": zod.string().nullish()
 })),
   "summary": zod.object({
   "totalWeight": zod.number(),
@@ -530,6 +532,7 @@ export const GenerateBBSResponse = zod.object({
   "rows": zod.array(zod.object({
   "barMark": zod.string(),
   "element": zod.string(),
+  "barType": zod.string().optional(),
   "diameter": zod.number(),
   "shapeCode": zod.string(),
   "quantity": zod.number(),
@@ -542,7 +545,8 @@ export const GenerateBBSResponse = zod.object({
   "dimensionD": zod.number().nullish(),
   "totalLength": zod.number(),
   "unitWeight": zod.number(),
-  "totalWeight": zod.number()
+  "totalWeight": zod.number(),
+  "remarks": zod.string().nullish()
 })),
   "summary": zod.object({
   "totalWeight": zod.number(),
@@ -744,6 +748,25 @@ export const AiSuggestReinforcementResponse = zod.object({
 })),
   "explanation": zod.string(),
   "standardReference": zod.string()
+})
+
+
+/**
+ * @summary Validate an element's reinforcement against design rules
+ */
+export const AiValidateDesignBody = zod.object({
+  "elementId": zod.number()
+})
+
+export const AiValidateDesignResponse = zod.object({
+  "elementId": zod.number(),
+  "valid": zod.boolean(),
+  "warnings": zod.array(zod.object({
+  "severity": zod.enum(['warning', 'error']),
+  "category": zod.string(),
+  "message": zod.string()
+})),
+  "checkedAt": zod.string()
 })
 
 

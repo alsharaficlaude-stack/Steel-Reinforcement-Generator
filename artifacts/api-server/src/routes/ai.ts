@@ -1,8 +1,8 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
 import { db, elementsTable, reinforcementTable } from "@workspace/db";
-import { AiParseElementBody, AiSuggestReinforcementBody } from "@workspace/api-zod";
-import { suggestReinforcement, calcBar } from "../utils/engineering.js";
+import { AiParseElementBody, AiSuggestReinforcementBody, AiValidateDesignBody } from "@workspace/api-zod";
+import { suggestReinforcement, calcBar, validateDesign } from "../utils/engineering.js";
 
 const router: IRouter = Router();
 
@@ -26,14 +26,24 @@ function parseElementFromText(prompt: string): {
 
   if (p.includes("jacking pipe") || p.includes("jack pipe")) {
     elementType = "jacking_pipe"; elementName = "Jacking Pipe";
-  } else if (p.includes("pipe")) {
-    elementType = "pipe"; elementName = "Pipe";
+  } else if (p.includes("headwall") || p.includes("head wall")) {
+    elementType = "pipe_headwall"; elementName = "Pipe Headwall";
+  } else if (p.includes("rectangular utility") || p.includes("utility chamber")) {
+    elementType = "rectangular_utility_chamber"; elementName = "Rectangular Utility Chamber";
   } else if (p.includes("box culvert") || p.includes("culvert")) {
     elementType = "box_culvert"; elementName = "Box Culvert";
+  } else if (p.includes("pipe")) {
+    elementType = "pipe"; elementName = "Pipe";
+  } else if (p.includes("catch pit") || p.includes("catchpit") || p.includes("gully")) {
+    elementType = "catch_pit"; elementName = "Catch Pit";
+  } else if (p.includes("cone") || p.includes("reducer") || p.includes("taper")) {
+    elementType = "cone_section"; elementName = "Cone Section";
   } else if (p.includes("manhole base") || p.includes("base unit")) {
     elementType = "manhole_base"; elementName = "Manhole Base";
   } else if (p.includes("manhole ring") || p.includes("manhole")) {
     elementType = "manhole_ring"; elementName = "Manhole Ring";
+  } else if (p.includes("chamber")) {
+    elementType = "chamber"; elementName = "Chamber";
   } else if (p.includes("tunnel segment") || p.includes("segment")) {
     elementType = "tunnel_segment"; elementName = "Tunnel Segment";
   } else if (p.includes("u-drain") || p.includes("u drain") || p.includes("udrain")) {
@@ -134,6 +144,31 @@ router.post("/ai/suggest-reinforcement", async (req, res): Promise<void> => {
     suggestions,
     explanation: `Reinforcement designed for ${element.elementType.replace(/_/g, " ")} per BS8666. Cover = ${element.cover}mm. Grade: ${element.concreteGrade}.`,
     standardReference: "BS 8666:2020 / BS EN 1992-1-1:2004",
+  });
+});
+
+router.post("/ai/validate-design", async (req, res): Promise<void> => {
+  const parsed = AiValidateDesignBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const [element] = await db.select().from(elementsTable).where(eq(elementsTable.id, parsed.data.elementId));
+  if (!element) {
+    res.status(404).json({ error: "Element not found" });
+    return;
+  }
+
+  const dims = (element.dimensions ?? {}) as Record<string, unknown>;
+  const bars = await db.select().from(reinforcementTable).where(eq(reinforcementTable.elementId, element.id));
+  const { valid, warnings } = validateDesign(element.elementType, dims, element.cover, bars);
+
+  res.json({
+    elementId: element.id,
+    valid,
+    warnings,
+    checkedAt: new Date().toISOString(),
   });
 });
 

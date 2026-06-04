@@ -150,6 +150,7 @@ export default function ElementBBS({ element }: Props) {
                   <TableRow className="border-b border-border">
                     <TableHead className="w-[80px] font-bold">Bar Mark</TableHead>
                     <TableHead className="w-[80px] font-bold">Zone</TableHead>
+                    <TableHead className="w-[90px] font-bold">Bar Type</TableHead>
                     <TableHead className="w-[60px] font-bold">Dia</TableHead>
                     <TableHead className="w-[80px] font-bold text-center">Shape</TableHead>
                     <TableHead className="w-[100px] font-bold text-center">Shape Sketch</TableHead>
@@ -160,7 +161,9 @@ export default function ElementBBS({ element }: Props) {
                     <TableHead className="w-[80px] font-bold text-right">A</TableHead>
                     <TableHead className="w-[80px] font-bold text-right">B</TableHead>
                     <TableHead className="w-[80px] font-bold text-right">C</TableHead>
+                    <TableHead className="w-[90px] font-bold text-right">Unit Wt (kg/m)</TableHead>
                     <TableHead className="w-[100px] font-bold text-right">Weight (kg)</TableHead>
+                    <TableHead className="w-[160px] font-bold">Remarks</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -168,6 +171,7 @@ export default function ElementBBS({ element }: Props) {
                     <TableRow key={i} className="hover:bg-muted/30">
                       <TableCell className="font-semibold">{row.barMark}</TableCell>
                       <TableCell className="text-muted-foreground text-xs">{row.element}</TableCell>
+                      <TableCell className="text-xs capitalize">{(row.barType ?? "main").replace(/_/g, " ")}</TableCell>
                       <TableCell>T{row.diameter}</TableCell>
                       <TableCell className="text-center font-mono">{row.shapeCode}</TableCell>
                       <TableCell className="text-center flex justify-center text-primary">{renderShapeSvg(row.shapeCode, row.dimensionA, row.dimensionB, row.dimensionC)}</TableCell>
@@ -178,11 +182,13 @@ export default function ElementBBS({ element }: Props) {
                       <TableCell className="text-right text-muted-foreground">{row.dimensionA || '-'}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{row.dimensionB || '-'}</TableCell>
                       <TableCell className="text-right text-muted-foreground">{row.dimensionC || '-'}</TableCell>
+                      <TableCell className="text-right text-muted-foreground font-mono">{row.unitWeight?.toFixed(3) ?? '-'}</TableCell>
                       <TableCell className="text-right font-semibold text-primary">{row.totalWeight.toFixed(2)}</TableCell>
+                      <TableCell className="text-xs text-muted-foreground">{row.remarks || '-'}</TableCell>
                     </TableRow>
                   ))}
                   {bbs.rows.length === 0 && (
-                    <TableRow><TableCell colSpan={13} className="text-center py-12 text-muted-foreground">No reinforcement data to generate BBS.</TableCell></TableRow>
+                    <TableRow><TableCell colSpan={16} className="text-center py-12 text-muted-foreground">No reinforcement data to generate BBS.</TableCell></TableRow>
                   )}
                 </TableBody>
               </Table>

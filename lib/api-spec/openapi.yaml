@@ -595,6 +595,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/AIReinforcementResult"
 
+  /ai/validate-design:
+    post:
+      operationId: aiValidateDesign
+      tags: [ai]
+      summary: Validate an element's reinforcement against design rules
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AIValidationRequest"
+      responses:
+        "200":
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AIValidationResult"
+
   /transport/plans:
     get:
       operationId: listTransportPlans
@@ -861,6 +880,11 @@ components:
             - u_drain
             - l_wall
             - tunnel_segment
+            - cone_section
+            - catch_pit
+            - chamber
+            - rectangular_utility_chamber
+            - pipe_headwall
             - custom
         drawingNumber:
           type: ["string", "null"]
@@ -1011,6 +1035,11 @@ components:
             - u_drain
             - l_wall
             - tunnel_segment
+            - cone_section
+            - catch_pit
+            - chamber
+            - rectangular_utility_chamber
+            - pipe_headwall
             - custom
         drawingNumber:
           type: string
@@ -1228,6 +1257,8 @@ components:
           type: string
         element:
           type: string
+        barType:
+          type: string
         diameter:
           type: integer
         shapeCode:
@@ -1254,6 +1285,8 @@ components:
           type: number
         totalWeight:
           type: number
+        remarks:
+          type: ["string", "null"]
       required:
         - barMark
         - element
@@ -1482,6 +1515,40 @@ components:
         standardReference:
           type: string
       required: [suggestions, explanation, standardReference]
+
+    AIValidationRequest:
+      type: object
+      properties:
+        elementId:
+          type: integer
+      required: [elementId]
+
+    AIValidationWarning:
+      type: object
+      properties:
+        severity:
+          type: string
+          enum: [warning, error]
+        category:
+          type: string
+        message:
+          type: string
+      required: [severity, category, message]
+
+    AIValidationResult:
+      type: object
+      properties:
+        elementId:
+          type: integer
+        valid:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            $ref: "#/components/schemas/AIValidationWarning"
+        checkedAt:
+          type: string
+      required: [elementId, valid, warnings, checkedAt]
 
     TrailerConfig:
       type: object

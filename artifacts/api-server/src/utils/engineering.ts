@@ -13,6 +13,40 @@ export interface BarCalcInput {
   dimensionD?: number | null;
 }
 
+// ─── Engineering-rule core ───────────────────────────────────────────────────
+// Centralised constants and helpers applied across every generator so the rules
+// are enforced consistently and are easy to audit/tune.
+export const DEFAULT_COVER = 40;            // mm — nominal cover to reinforcement
+export const MIN_VERTICAL_BARS = 8;         // minimum vertical bars around a wall
+export const MIN_RING_SPACING = 150;        // mm
+export const MAX_RING_SPACING = 300;        // mm
+export const CONCRETE_DENSITY = 2400;       // kg/m³
+
+/** Lap length per BS8666 practice — 50× bar diameter. */
+export function lapLength(diameter: number): number {
+  return 50 * diameter;
+}
+
+/** Anchorage / development length into adjoining members (≈ 40× dia, min 300). */
+export function anchorageLength(diameter: number): number {
+  return Math.max(300, 40 * diameter);
+}
+
+/** Clamp a requested ring/link spacing into the allowable 150–300 mm band. */
+export function clampRingSpacing(spacing: number): number {
+  return Math.min(MAX_RING_SPACING, Math.max(MIN_RING_SPACING, spacing));
+}
+
+/**
+ * Number of bars evenly distributed around a circle of the given mean diameter
+ * at (approximately) the requested spacing, never fewer than `minCount`.
+ */
+export function barsAround(meanDiameter: number, spacing: number, minCount = 0): number {
+  const circ = Math.PI * Math.max(0, meanDiameter);
+  const n = Math.round(circ / Math.max(1, spacing));
+  return Math.max(minCount, Math.max(2, n));
+}
+
 // BS8666:2020 Table 2 — minimum scheduling radius (centre-line)
 export function minScheduleRadius(diameter: number): number {
   return diameter <= 16 ? 2 * diameter : 3.5 * diameter;
@@ -49,8 +83,11 @@ export function calcBar(data: BarCalcInput) {
   } else if (code === "33" || code === "51") {
     // Closed rectangular link / stirrup: perimeter + 2 anchorage hooks − bends
     cutLength = 2 * (A + B) + 2 * hook - 3 * bend;
-  } else if (code === "60" || code === "75" || code === "98" || code === "99") {
-    cutLength = Math.PI * A; // circular ring / helix / spiral turn (A = mean diameter)
+  } else if (code === "60") {
+    // Closed circular ring (A = mean diameter): one full turn + a lap to close.
+    cutLength = Math.PI * A + lapLength(diameter);
+  } else if (code === "75" || code === "98" || code === "99") {
+    cutLength = Math.PI * A; // helix / spiral turn (continuous, no per-turn lap)
   } else {
     cutLength = A + B + C + D;
   }
@@ -82,6 +119,288 @@ export interface SuggestedBar {
   dimensionB?: number;
   dimensionC?: number;
   dimensionD?: number;
+  notes?: string;
+}
+
+// Small bar-list builder that auto-assigns sequential bar marks and returns a
+// mutable reference to each pushed bar (so quantities can be adjusted later,
+// e.g. when openings interrupt the cage).
+function makeBuilder() {
+  const bars: SuggestedBar[] = [];
+  let mark = 0;
+  const add = (bar: Omit<SuggestedBar, "barMark">): SuggestedBar => {
+    mark += 1;
+    const full: SuggestedBar = { barMark: String(mark), ...bar };
+    bars.push(full);
+    return full;
+  };
+  return { bars, add };
+}
+
+type Builder = ReturnType<typeof makeBuilder>;
+
+function n(v: unknown, fallback = 0): number {
+  const x = Number(v);
+  return Number.isFinite(x) && x !== 0 ? x : (v === 0 || v === "0" ? 0 : fallback);
+}
+
+// ─── Shared component generators ─────────────────────────────────────────────
+
+/** Lifting steel: anchor bars, anchor support bars and local strengthening. */
+function addLifting(b: Builder, cover: number, maxDimMm: number, heightMm: number) {
+  const liftPoints = maxDimMm > 5000 ? 4 : 2;
+  b.add({
+    barType: "main", diameter: 16, quantity: liftPoints * 2, shapeCode: "25",
+    zone: "LIFTING ANCHOR", dimensionA: Math.max(300, Math.round(heightMm * 0.6)),
+    dimensionB: 200, notes: `${liftPoints} lift points — anchor hairpins`,
+  });
+  b.add({
+    barType: "main", diameter: 16, quantity: liftPoints * 2, shapeCode: "00",
+    zone: "LIFTING SUPPORT", dimensionA: 600, notes: "Anchor support bars",
+  });
+  b.add({
+    barType: "distribution", diameter: 12, quantity: liftPoints * 2, shapeCode: "00",
+    zone: "LIFTING LOCAL", dimensionA: 400, notes: "Local strengthening at lift points",
+  });
+}
+
+/**
+ * Shear nib / corbel ledge reinforcement — generated automatically whenever the
+ * nib width and height are both > 0. U-bars, L-bars, closed stirrups and a
+ * development ring around the ledge.
+ */
+function addShearNib(
+  b: Builder, cover: number, nibW: number, nibH: number, nibDia: number,
+  perimeterMeanDia: number, rectPerimeter?: { w: number; h: number },
+) {
+  const spacing = 200;
+  const count = rectPerimeter
+    ? Math.max(4, Math.ceil((2 * (rectPerimeter.w + rectPerimeter.h)) / spacing))
+    : barsAround(perimeterMeanDia, spacing, MIN_VERTICAL_BARS);
+
+  b.add({
+    barType: "main", diameter: nibDia, quantity: count, shapeCode: "25",
+    zone: "SHEAR NIB U-BARS", spacing,
+    dimensionA: Math.round(nibH - cover), dimensionB: Math.round(nibW),
+    notes: "Nib U-bars",
+  });
+  b.add({
+    barType: "main", diameter: nibDia, quantity: count, shapeCode: "11",
+    zone: "SHEAR NIB L-BARS", spacing,
+    dimensionA: Math.round(nibW + anchorageLength(nibDia)), dimensionB: Math.round(nibH),
+    notes: "Nib L-bars anchored into wall",
+  });
+  b.add({
+    barType: "stirrup", diameter: nibDia, quantity: count, shapeCode: "51",
+    zone: "SHEAR NIB STIRRUPS", spacing,
+    dimensionA: Math.max(40, Math.round(nibW - 2 * cover)),
+    dimensionB: Math.max(40, Math.round(nibH - 2 * cover)),
+    notes: "Closed stirrups (with hooks)",
+  });
+  if (!rectPerimeter) {
+    b.add({
+      barType: "circular", diameter: nibDia, quantity: 2, shapeCode: "60",
+      zone: "SHEAR NIB RING", dimensionA: Math.round(perimeterMeanDia),
+      notes: "Development ring around ledge",
+    });
+  }
+}
+
+/**
+ * Opening trimming steel for pipe penetrations. Adds trimmers, U-bars and extra
+ * rings around each opening, and reduces the bars interrupted by the openings.
+ * `interrupted` lets the caller pass cage bars whose quantity should be trimmed.
+ */
+function addOpenings(
+  b: Builder, openingCount: number, openingDia: number, trimDia: number,
+  interrupted: { vertical?: SuggestedBar[]; ring?: SuggestedBar[]; vertSpacing: number; ringSpacing: number },
+) {
+  if (openingCount <= 0 || openingDia <= 0) return;
+  const lap = lapLength(trimDia);
+  const trimLen = Math.round(openingDia + 2 * lap);
+
+  b.add({
+    barType: "main", diameter: trimDia, quantity: openingCount * 4, shapeCode: "00",
+    zone: "OPENING TRIMMER", dimensionA: trimLen,
+    notes: "2 vert + 2 horiz trimmers per opening",
+  });
+  b.add({
+    barType: "main", diameter: trimDia, quantity: openingCount * 2, shapeCode: "25",
+    zone: "OPENING U-BARS", dimensionA: Math.round(openingDia / 2 + lap), dimensionB: Math.round(openingDia),
+    notes: "U-bars lapped past opening edge",
+  });
+  b.add({
+    barType: "circular", diameter: trimDia, quantity: openingCount * 2, shapeCode: "60",
+    zone: "OPENING RING", dimensionA: Math.round(openingDia + 100),
+    notes: "Additional rings framing opening",
+  });
+
+  // Interrupted-bar adjustment — reduce the cage bars cut through by the holes.
+  const vReduce = openingCount * Math.max(1, Math.ceil(openingDia / interrupted.vertSpacing));
+  for (const bar of interrupted.vertical ?? []) {
+    bar.quantity = Math.max(MIN_VERTICAL_BARS, bar.quantity - vReduce);
+  }
+  const rReduce = openingCount * Math.max(1, Math.ceil(openingDia / interrupted.ringSpacing));
+  for (const bar of interrupted.ring ?? []) {
+    bar.quantity = Math.max(2, bar.quantity - rReduce);
+  }
+}
+
+// ─── Circular chamber generator (manhole base/ring, cone, catch pit, chamber) ─
+function suggestCircularChamber(
+  dims: Record<string, unknown>, cover: number, opts: { base: boolean },
+): SuggestedBar[] {
+  const b = makeBuilder();
+  const OD = n(dims.externalDiameter, 1700);
+  const ID = n(dims.internalDiameter, 1100);
+  const H  = n(dims.height, 1000);
+  const BT = opts.base ? n(dims.baseThickness, 200) : 0;
+
+  // Reinforcement-rule inputs (free-form, with engineering defaults).
+  const vertDia     = n(dims.verticalBarDia, OD >= 2000 ? 16 : 12);
+  const vertSpacing = n(dims.verticalBarSpacing, 200);
+  const ringDia     = n(dims.ringBarDia, 12);
+  const ringSpacing = clampRingSpacing(n(dims.ringSpacing, 150));
+  const topMeshDia  = n(dims.baseTopMeshDia, 12);
+  const botMeshDia  = n(dims.baseBottomMeshDia, 12);
+  const meshSpacing = clampRingSpacing(n(dims.baseMeshSpacing, 150));
+  const nibDia      = n(dims.nibBarDia, 12);
+
+  const innerMeanDia = ID + 2 * cover + vertDia;
+  const outerMeanDia = OD - 2 * cover - vertDia;
+  const innerRingDia = ID + 2 * cover + ringDia;
+  const outerRingDia = OD - 2 * cover - ringDia;
+
+  // ── Wall: inner & outer vertical bars ──────────────────────────────────────
+  const vertLen = Math.round(H - 2 * cover + (opts.base ? anchorageLength(vertDia) : 0));
+  const innerVert = b.add({
+    barType: "main", diameter: vertDia,
+    quantity: barsAround(innerMeanDia, vertSpacing, MIN_VERTICAL_BARS),
+    shapeCode: opts.base ? "11" : "00", zone: "WALL INNER VERTICAL", spacing: vertSpacing,
+    dimensionA: vertLen, dimensionB: opts.base ? Math.round(anchorageLength(vertDia)) : undefined,
+    notes: opts.base ? "Anchored into base" : undefined,
+  });
+  const outerVert = b.add({
+    barType: "main", diameter: vertDia,
+    quantity: barsAround(outerMeanDia, vertSpacing, MIN_VERTICAL_BARS),
+    shapeCode: opts.base ? "11" : "00", zone: "WALL OUTER VERTICAL", spacing: vertSpacing,
+    dimensionA: vertLen, dimensionB: opts.base ? Math.round(anchorageLength(vertDia)) : undefined,
+    notes: opts.base ? "Anchored into base" : undefined,
+  });
+
+  // ── Wall: inner & outer circular rings/links ───────────────────────────────
+  const ringCount = Math.max(2, Math.ceil(H / ringSpacing) + 1);
+  const innerRing = b.add({
+    barType: "circular", diameter: ringDia, quantity: ringCount, shapeCode: "60",
+    zone: "WALL INNER RING", spacing: ringSpacing, dimensionA: Math.round(innerRingDia),
+    notes: `Lap ${lapLength(ringDia)}mm`,
+  });
+  const outerRing = b.add({
+    barType: "circular", diameter: ringDia, quantity: ringCount, shapeCode: "60",
+    zone: "WALL OUTER RING", spacing: ringSpacing, dimensionA: Math.round(outerRingDia),
+    notes: `Lap ${lapLength(ringDia)}mm`,
+  });
+
+  // ── Base slab: bottom & top mesh (both directions) + radial + circumferential
+  if (opts.base) {
+    const meshLen = Math.round(OD - 2 * cover);
+    const meshQty = Math.ceil(OD / meshSpacing) + 1;
+    b.add({ barType: "mesh", diameter: botMeshDia, quantity: meshQty, shapeCode: "00", zone: "BASE BOTTOM MESH X", spacing: meshSpacing, dimensionA: meshLen });
+    b.add({ barType: "mesh", diameter: botMeshDia, quantity: meshQty, shapeCode: "00", zone: "BASE BOTTOM MESH Y", spacing: meshSpacing, dimensionA: meshLen });
+    b.add({ barType: "mesh", diameter: topMeshDia, quantity: meshQty, shapeCode: "00", zone: "BASE TOP MESH X", spacing: meshSpacing, dimensionA: meshLen });
+    b.add({ barType: "mesh", diameter: topMeshDia, quantity: meshQty, shapeCode: "00", zone: "BASE TOP MESH Y", spacing: meshSpacing, dimensionA: meshLen });
+    b.add({
+      barType: "main", diameter: botMeshDia, quantity: barsAround(OD - 2 * cover, 250, MIN_VERTICAL_BARS),
+      shapeCode: "00", zone: "BASE RADIAL", dimensionA: Math.round(OD / 2 - cover),
+      notes: "Radial bars",
+    });
+    b.add({
+      barType: "circular", diameter: botMeshDia, quantity: 3, shapeCode: "60",
+      zone: "BASE CIRCUMFERENTIAL", dimensionA: Math.round((OD - 2 * cover) * 0.66),
+      notes: "Circumferential ring bars",
+    });
+  }
+
+  // ── Shear nib (auto when nib width & height > 0) ───────────────────────────
+  const nibW = n(dims.shearNibWidth, 0);
+  const nibH = n(dims.shearNibHeight, 0);
+  if (nibW > 0 && nibH > 0) {
+    addShearNib(b, cover, nibW, nibH, nibDia, ID - nibW);
+  }
+
+  // ── Openings (pipe penetrations) ───────────────────────────────────────────
+  const openingCount = Math.round(n(dims.openingCount, 0));
+  const openingDia = n(dims.openingDiameter, 0);
+  addOpenings(b, openingCount, openingDia, vertDia, {
+    vertical: [innerVert, outerVert], ring: [innerRing, outerRing],
+    vertSpacing, ringSpacing,
+  });
+
+  // ── Lifting ────────────────────────────────────────────────────────────────
+  addLifting(b, cover, Math.max(OD, H), H);
+
+  return b.bars;
+}
+
+// ─── Box chamber generator (box culvert, rect. utility chamber, headwall) ─────
+function suggestBoxChamber(
+  dims: Record<string, unknown>, cover: number, elementType: string,
+): SuggestedBar[] {
+  const b = makeBuilder();
+  const IW  = n(dims.internalWidth, n(dims.width, 1200));
+  const IH  = n(dims.internalHeight, n(dims.height, 1200));
+  const WT  = n(dims.wallThickness, n(dims.thickness, 150));
+  const TST = n(dims.topSlabThickness, elementType === "box_culvert" ? 200 : 0);
+  const BST = n(dims.bottomSlabThickness, n(dims.baseThickness, 200));
+  const L   = n(dims.length, 1000);
+  const OW  = IW + 2 * WT;
+  const OH  = IH + TST + BST;
+
+  const mainDia = n(dims.verticalBarDia, 16);
+  const distDia = n(dims.ringBarDia, 12);
+  const topMeshDia = n(dims.baseTopMeshDia, mainDia);
+  const botMeshDia = n(dims.baseBottomMeshDia, mainDia);
+  const sp = clampRingSpacing(n(dims.ringSpacing, 150));
+
+  // ── Side walls: horizontal (ring) + vertical bars, both faces ──────────────
+  const wallVertQty = Math.ceil(L / sp) + 1;
+  const wallHorizQty = Math.ceil(OH / sp) + 1;
+  const innerWallV = b.add({ barType: "main", diameter: mainDia, quantity: wallHorizQty, shapeCode: "00", zone: "WALL INNER HORIZONTAL", spacing: sp, dimensionA: Math.round(IH - 2 * cover) });
+  const outerWallV = b.add({ barType: "main", diameter: mainDia, quantity: wallHorizQty, shapeCode: "00", zone: "WALL OUTER HORIZONTAL", spacing: sp, dimensionA: Math.round(OH - 2 * cover) });
+  b.add({ barType: "distribution", diameter: distDia, quantity: wallVertQty * 2, shapeCode: "00", zone: "WALL VERTICAL", spacing: sp, dimensionA: Math.round(OH - 2 * cover) });
+
+  // ── Bottom slab mesh (both directions) ─────────────────────────────────────
+  if (BST > 0) {
+    b.add({ barType: "mesh", diameter: botMeshDia, quantity: Math.ceil(OW / sp) + 1, shapeCode: "00", zone: "BASE BOTTOM TRANSVERSE", spacing: sp, dimensionA: Math.round(OW - 2 * cover) });
+    b.add({ barType: "mesh", diameter: botMeshDia, quantity: Math.ceil(L / sp) + 1, shapeCode: "00", zone: "BASE BOTTOM LONGITUDINAL", spacing: sp, dimensionA: Math.round(L - 2 * cover) });
+  }
+  // ── Top slab mesh (box culvert / covered chambers) ─────────────────────────
+  if (TST > 0) {
+    b.add({ barType: "mesh", diameter: topMeshDia, quantity: Math.ceil(OW / sp) + 1, shapeCode: "00", zone: "TOP SLAB TRANSVERSE", spacing: sp, dimensionA: Math.round(OW - 2 * cover) });
+    b.add({ barType: "mesh", diameter: topMeshDia, quantity: Math.ceil(L / sp) + 1, shapeCode: "00", zone: "TOP SLAB LONGITUDINAL", spacing: sp, dimensionA: Math.round(L - 2 * cover) });
+  }
+
+  // ── Wall/corner ties ───────────────────────────────────────────────────────
+  b.add({ barType: "link", diameter: distDia, quantity: Math.max(2, Math.ceil(IW / 300)), shapeCode: "51", zone: "CORNER TIE", dimensionA: Math.max(40, Math.round(WT - 2 * cover)), dimensionB: Math.max(40, Math.round(WT - 2 * cover)), notes: "Corner ties" });
+
+  // ── Shear nib ──────────────────────────────────────────────────────────────
+  const nibW = n(dims.shearNibWidth, 0);
+  const nibH = n(dims.shearNibHeight, 0);
+  if (nibW > 0 && nibH > 0) {
+    addShearNib(b, cover, nibW, nibH, n(dims.nibBarDia, 12), 0, { w: IW, h: IH });
+  }
+
+  // ── Openings ───────────────────────────────────────────────────────────────
+  const openingCount = Math.round(n(dims.openingCount, 0));
+  const openingDia = n(dims.openingDiameter, 0);
+  addOpenings(b, openingCount, openingDia, mainDia, {
+    vertical: [innerWallV, outerWallV], ring: [], vertSpacing: sp, ringSpacing: sp,
+  });
+
+  // ── Lifting ────────────────────────────────────────────────────────────────
+  addLifting(b, cover, Math.max(OW, OH, L), OH);
+
+  return b.bars;
 }
 
 // ─── Pipe / Jacking Pipe reinforcement ──────────────────────────────────────
@@ -182,40 +501,22 @@ export function suggestReinforcement(
   if (elementType === "pipe" || elementType === "jacking_pipe") {
     return suggestPipeReinforcement(dims, cover);
 
-  } else if (elementType === "manhole_ring" || elementType === "manhole_base") {
-    const OD = Number(dims.externalDiameter ?? 1700);
-    const ID = Number(dims.internalDiameter ?? 1100);
-    const H  = Number(dims.height ?? 300);
-    const outerCirc = Math.PI * (OD - 2 * cover);
-    const innerCirc = Math.PI * (ID + 2 * cover);
-    const ringSpacing = 150;
-    const rings = Math.max(2, Math.ceil(H / ringSpacing) + 1);
-    const vertQty = Math.round(Math.PI * (OD + ID) / 2 / 150);
-    const vertDia = elementType === "manhole_base" ? 16 : 12;
-    bars.push({ barMark: "1", barType: "circular", diameter: 12, quantity: rings, shapeCode: "60", zone: "OUTER", dimensionA: Math.round(outerCirc / Math.PI), spacing: ringSpacing });
-    bars.push({ barMark: "2", barType: "circular", diameter: 12, quantity: rings, shapeCode: "60", zone: "INNER", dimensionA: Math.round(innerCirc / Math.PI), spacing: ringSpacing });
-    bars.push({ barMark: "3", barType: "distribution", diameter: vertDia, quantity: vertQty, shapeCode: "00", zone: "VERTICAL", dimensionA: H - 2 * cover });
-    if (elementType === "manhole_base") {
-      bars.push({ barMark: "4", barType: "main", diameter: 16, quantity: 4, shapeCode: "00", zone: "BASE SLAB", dimensionA: OD - 2 * cover });
-      // Trimmer bars framing each pipe penetration / opening in the wall.
-      // BS8666: 2 vertical + 2 horizontal U-bars per opening, lapped past the
-      // hole on each side, to restore the reinforcement cut by the opening.
-      const openingCount = Number(dims.openingCount ?? 0);
-      const openingDia = Number(dims.openingDiameter ?? 0);
-      if (openingCount > 0 && openingDia > 0) {
-        const lap = 300; // anchorage past each edge of the opening
-        const trimLen = Math.round(openingDia + 2 * lap);
-        bars.push({
-          barMark: "5",
-          barType: "main",
-          diameter: 12,
-          quantity: openingCount * 4,
-          shapeCode: "00",
-          zone: "OPENING TRIMMER",
-          dimensionA: trimLen,
-        });
-      }
-    }
+  } else if (elementType === "manhole_ring" || elementType === "cone_section") {
+    // Wall-only circular elements (no integral base slab).
+    return suggestCircularChamber(dims, cover, { base: false });
+
+  } else if (
+    elementType === "manhole_base" || elementType === "catch_pit" || elementType === "chamber"
+  ) {
+    // Circular chambers with an integral base slab.
+    return suggestCircularChamber(dims, cover, { base: true });
+
+  } else if (
+    elementType === "box_culvert" ||
+    elementType === "rectangular_utility_chamber" ||
+    elementType === "pipe_headwall"
+  ) {
+    return suggestBoxChamber(dims, cover, elementType);
 
   } else if (elementType === "beam") {
     const W = Number(dims.width ?? 400);
@@ -259,22 +560,6 @@ export function suggestReinforcement(
     bars.push({ barMark: "2", barType: "distribution", diameter: 10, quantity: Math.ceil(W / spacing) + 1, shapeCode: "00", zone: "VERTICAL FACE 1",   spacing, dimensionA: H - 2 * cover });
     bars.push({ barMark: "3", barType: "mesh",         diameter: 10, quantity: Math.ceil(H / spacing) + 1, shapeCode: "00", zone: "HORIZONTAL FACE 2", spacing, dimensionA: W - 2 * cover });
     bars.push({ barMark: "4", barType: "distribution", diameter: 10, quantity: Math.ceil(W / spacing) + 1, shapeCode: "00", zone: "VERTICAL FACE 2",   spacing, dimensionA: H - 2 * cover });
-
-  } else if (elementType === "box_culvert") {
-    const IW  = Number(dims.internalWidth  ?? 1200);
-    const IH  = Number(dims.internalHeight ?? 1200);
-    const WT  = Number(dims.wallThickness  ?? 150);
-    const TST = Number(dims.topSlabThickness    ?? 200);
-    const BST = Number(dims.bottomSlabThickness ?? 200);
-    const L   = Number(dims.length ?? 1000);
-    const OW  = IW + 2 * WT;
-    const OH  = IH + TST + BST;
-    const sp  = 150;
-    bars.push({ barMark: "1", barType: "main",         diameter: 16, quantity: Math.ceil(OH / sp) + 1, shapeCode: "00", zone: "SIDE WALL HORIZONTAL",  spacing: sp, dimensionA: IH - 2 * cover });
-    bars.push({ barMark: "2", barType: "distribution", diameter: 12, quantity: Math.ceil(L  / sp) + 1, shapeCode: "00", zone: "SIDE WALL VERTICAL",    spacing: sp, dimensionA: OH - 2 * cover });
-    bars.push({ barMark: "3", barType: "main",         diameter: 16, quantity: Math.ceil(OW / sp) + 1, shapeCode: "00", zone: "TOP SLAB TRANSVERSE",   spacing: sp, dimensionA: OW - 2 * cover });
-    bars.push({ barMark: "4", barType: "main",         diameter: 16, quantity: Math.ceil(OW / sp) + 1, shapeCode: "00", zone: "BOTTOM SLAB TRANSVERSE", spacing: sp, dimensionA: OW - 2 * cover });
-    bars.push({ barMark: "5", barType: "link",         diameter: 12, quantity: Math.ceil(IW / 300),     shapeCode: "11", zone: "WALL TIE",               dimensionA: TST - 2 * cover, dimensionB: WT - 2 * cover });
 
   } else if (elementType === "pile") {
     const OD = Number(dims.externalDiameter ?? dims.width ?? 400);
@@ -330,4 +615,157 @@ export function suggestReinforcement(
   }
 
   return bars;
+}
+
+// ─── Design-rule validation ──────────────────────────────────────────────────
+export type ValidationSeverity = "warning" | "error";
+export interface ValidationWarning {
+  severity: ValidationSeverity;
+  category: string;
+  message: string;
+}
+
+interface ValidatableBar {
+  zone?: string | null;
+  barType?: string | null;
+  diameter: number;
+  quantity: number;
+  spacing?: number | null;
+}
+
+const CIRCULAR_BASE_TYPES = ["manhole_base", "catch_pit", "chamber"];
+const CIRCULAR_WALL_TYPES = ["manhole_ring", "cone_section", ...CIRCULAR_BASE_TYPES];
+const BOX_TYPES = ["box_culvert", "rectangular_utility_chamber", "pipe_headwall"];
+
+/**
+ * Rule-based design validation. Reports missing or non-compliant reinforcement
+ * as pre-publish warnings/errors. Pure function — no I/O.
+ */
+export function validateDesign(
+  elementType: string,
+  dims: Record<string, unknown>,
+  cover: number,
+  bars: ValidatableBar[],
+): { valid: boolean; warnings: ValidationWarning[] } {
+  const warnings: ValidationWarning[] = [];
+  const zones = bars.map((b) => (b.zone ?? "").toUpperCase());
+  const hasZone = (kw: string) => zones.some((z) => z.includes(kw));
+
+  // ── Cover ──────────────────────────────────────────────────────────────────
+  if (cover < 30) {
+    warnings.push({ severity: "warning", category: "cover", message: `Cover ${cover}mm is below the typical 40mm minimum for precast/buried elements.` });
+  } else if (cover > 75) {
+    warnings.push({ severity: "warning", category: "cover", message: `Cover ${cover}mm is unusually large — verify this is intended.` });
+  }
+
+  const isCircularWall = CIRCULAR_WALL_TYPES.includes(elementType);
+  const isCircularBase = CIRCULAR_BASE_TYPES.includes(elementType);
+  const isBox = BOX_TYPES.includes(elementType);
+
+  if (bars.length === 0) {
+    warnings.push({ severity: "error", category: "reinforcement", message: "No reinforcement generated for this element." });
+  }
+
+  // ── Wall steel ───────────────────────────────────────────────────────────
+  if (isCircularWall || isBox) {
+    if (!hasZone("VERTICAL")) {
+      warnings.push({ severity: "error", category: "wall", message: "Missing wall vertical reinforcement." });
+    }
+    if (!hasZone("RING") && !hasZone("HORIZONTAL")) {
+      warnings.push({ severity: "error", category: "wall", message: "Missing wall ring / horizontal reinforcement." });
+    }
+    // Minimum vertical bars + even circumferential distribution (circular).
+    if (isCircularWall) {
+      const ID = n(dims.internalDiameter, 0);
+      const OD = n(dims.externalDiameter, 0);
+      const verticals = bars.filter((b) => (b.zone ?? "").toUpperCase().includes("VERTICAL"));
+      for (const v of verticals) {
+        if (v.quantity < MIN_VERTICAL_BARS) {
+          warnings.push({ severity: "warning", category: "wall", message: `Vertical bar set has only ${v.quantity} bars — minimum ${MIN_VERTICAL_BARS} recommended.` });
+        }
+        // Even distribution: implied bar pitch around the wall should stay within the spacing band.
+        const refDia = (v.zone ?? "").toUpperCase().includes("INNER") ? ID : OD;
+        if (refDia > 0 && v.quantity > 0) {
+          const impliedPitch = Math.round((Math.PI * refDia) / v.quantity);
+          if (impliedPitch > MAX_RING_SPACING) {
+            warnings.push({ severity: "warning", category: "spacing", message: `${v.zone ?? "Vertical"} bars are spaced ~${impliedPitch}mm apart — exceeds ${MAX_RING_SPACING}mm; add bars for even distribution.` });
+          }
+        }
+      }
+    }
+
+    // Lap-length compliance (50× dia) for circular ring/horizontal bars.
+    if (isCircularWall) {
+      const ID = n(dims.internalDiameter, 0);
+      const rings = bars.filter((b) => b.barType === "circular" || (b.zone ?? "").toUpperCase().includes("RING"));
+      for (const r of rings) {
+        const requiredLap = lapLength(r.diameter);
+        const ringCirc = Math.PI * Math.max(ID, 1);
+        if (ID > 0 && requiredLap > 0.5 * ringCirc) {
+          warnings.push({ severity: "warning", category: "lap", message: `${r.zone ?? "Ring"} Ø${r.diameter}mm needs a ${requiredLap}mm lap (50×dia) but the chamber circumference is only ${Math.round(ringCirc)}mm — use a smaller bar or welded rings.` });
+        }
+      }
+    }
+  }
+
+  // ── Base steel ───────────────────────────────────────────────────────────
+  if (isCircularBase || isBox) {
+    if (!hasZone("BASE")) {
+      warnings.push({ severity: "error", category: "base", message: "Missing base-slab reinforcement." });
+    }
+  }
+
+  // ── Ring spacing band ──────────────────────────────────────────────────────
+  for (const b of bars) {
+    const z = (b.zone ?? "").toUpperCase();
+    if ((b.barType === "circular" || z.includes("RING")) && b.spacing != null && b.spacing > 0) {
+      if (b.spacing < MIN_RING_SPACING) {
+        warnings.push({ severity: "warning", category: "spacing", message: `Ring spacing ${b.spacing}mm is below the ${MIN_RING_SPACING}mm minimum.` });
+      } else if (b.spacing > MAX_RING_SPACING) {
+        warnings.push({ severity: "warning", category: "spacing", message: `Ring spacing ${b.spacing}mm exceeds the ${MAX_RING_SPACING}mm maximum.` });
+      }
+    }
+  }
+
+  // ── Shear nib ───────────────────────────────────────────────────────────────
+  const nibW = n(dims.shearNibWidth, 0);
+  const nibH = n(dims.shearNibHeight, 0);
+  if (nibW > 0 && nibH > 0 && !hasZone("NIB")) {
+    warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but no nib reinforcement was generated." });
+  }
+
+  // ── Openings ─────────────────────────────────────────────────────────────
+  const openingCount = Math.round(n(dims.openingCount, 0));
+  const openingDia = n(dims.openingDiameter, 0);
+  if (openingCount > 0 && openingDia > 0) {
+    if (!hasZone("OPENING")) {
+      warnings.push({ severity: "error", category: "opening", message: "Openings are defined but no trimming reinforcement was generated." });
+    }
+    // Opening clash checks.
+    const H = n(dims.height, 0);
+    if (H > 0 && openingDia > H - 2 * cover) {
+      warnings.push({ severity: "error", category: "opening", message: `Opening Ø${openingDia}mm does not fit within the wall height (clear ${Math.round(H - 2 * cover)}mm).` });
+    }
+    const ID = n(dims.internalDiameter, 0);
+    if (ID > 0) {
+      // Use the largest actually-generated wall vertical bar (conservative), not just the dims hint.
+      const wallVerts = bars.filter((b) => (b.zone ?? "").toUpperCase().includes("WALL") && (b.zone ?? "").toUpperCase().includes("VERTICAL"));
+      const actualVertDia = wallVerts.length
+        ? Math.max(...wallVerts.map((b) => b.diameter))
+        : n(dims.verticalBarDia, 12);
+      const circ = Math.PI * ID;
+      const used = openingCount * (openingDia + 2 * lapLength(actualVertDia));
+      if (used > 0.6 * circ) {
+        warnings.push({ severity: "error", category: "opening", message: `${openingCount} openings of Ø${openingDia}mm are too close together for the chamber circumference — reduce count or diameter.` });
+      }
+    }
+  }
+
+  // ── Lifting ───────────────────────────────────────────────────────────────
+  if ((isCircularWall || isBox) && !hasZone("LIFTING")) {
+    warnings.push({ severity: "warning", category: "lifting", message: "No lifting reinforcement found — confirm handling/lifting provision." });
+  }
+
+  const valid = !warnings.some((w) => w.severity === "error");
+  return { valid, warnings };
 }

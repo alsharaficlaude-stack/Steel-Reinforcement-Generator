@@ -67,6 +67,7 @@ function buildBBS(element: typeof elementsTable.$inferSelect, bars: typeof reinf
     return {
       barMark: bar.barMark,
       element: bar.zone ?? bar.barType ?? "MAIN",
+      barType: bar.barType ?? "main",
       diameter: bar.diameter,
       shapeCode: bar.shapeCode,
       quantity: bar.quantity,
@@ -80,6 +81,7 @@ function buildBBS(element: typeof elementsTable.$inferSelect, bars: typeof reinf
       totalLength: calcs.totalLength,
       unitWeight: calcs.unitWeight,
       totalWeight: calcs.totalWeight,
+      remarks: bar.notes ?? null,
     };
   });
 

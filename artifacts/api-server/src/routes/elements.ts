@@ -53,27 +53,57 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
     const rInner = ID / 2;
     volume = Math.PI * (rOuter ** 2 - rInner ** 2) * L;
     surfaceArea = Math.PI * OD * L + 2 * Math.PI * (rOuter ** 2 - rInner ** 2);
-  } else if (["manhole_ring", "manhole_base"].includes(elementType)) {
+  } else if (elementType === "cone_section") {
+    // Tapered reducer: constant-thickness wall as a conical frustum shell.
+    const rOuterBase = OD / 2;
+    const rInnerBase = ID / 2;
+    const t = rOuterBase - rInnerBase;
+    const h = H || L || 0.6;
+    // No taper unless an explicit top diameter is given (defaults to OD → cylinder).
+    const topDia = Number(dims.topDiameter ?? dims.externalDiameter ?? OD * 1000) / 1000;
+    const rOuterTop = Math.max(t, topDia / 2);
+    const rInnerTop = Math.max(0, rOuterTop - t);
+    const frustum = (r1: number, r2: number) => (Math.PI * h / 3) * (r1 ** 2 + r1 * r2 + r2 ** 2);
+    volume = Math.max(0, frustum(rOuterBase, rOuterTop) - frustum(rInnerBase, rInnerTop));
+    const slant = Math.sqrt(h ** 2 + (rOuterBase - rOuterTop) ** 2);
+    surfaceArea = Math.PI * (rOuterBase + rOuterTop) * slant + Math.PI * (rInnerBase + rInnerTop) * slant;
+  } else if (["manhole_ring", "manhole_base", "catch_pit", "chamber"].includes(elementType)) {
     const rOuter = OD / 2;
     const rInner = ID / 2;
     const h = H || L || 0.3;
     volume = Math.PI * (rOuter ** 2 - rInner ** 2) * h;
     surfaceArea = Math.PI * OD * h + Math.PI * ID * h + 2 * Math.PI * (rOuter ** 2 - rInner ** 2);
-    // Subtract pipe-penetration openings cut radially through the wall.
-    if (elementType === "manhole_base") {
-      const openingCount = Number(dims.openingCount ?? 0);
-      const openingDia = Number(dims.openingDiameter ?? 0) / 1000;
-      const wallT = rOuter - rInner;
-      if (openingCount > 0 && openingDia > 0) {
-        const holeVol = Math.PI * (openingDia / 2) ** 2 * wallT;
-        volume = Math.max(0, volume - openingCount * holeVol);
-      }
+    // Integral base slab for base-bearing circular elements.
+    if (["manhole_base", "catch_pit", "chamber"].includes(elementType)) {
+      const baseT = Number(dims.baseThickness ?? 200) / 1000;
+      volume += Math.PI * rOuter ** 2 * baseT;
+      surfaceArea += Math.PI * rOuter ** 2;
     }
-  } else if (["box_culvert"].includes(elementType)) {
-    const OW = IW + 2 * WT;
-    const OH = IH2 + TST + BST;
-    volume = (OW * OH - IW * IH2) * L;
-    surfaceArea = 2 * (OW * L + OH * L + OW * OH);
+    // Subtract pipe-penetration openings cut radially through the wall.
+    const openingCount = Number(dims.openingCount ?? 0);
+    const openingDia = Number(dims.openingDiameter ?? 0) / 1000;
+    const wallT = rOuter - rInner;
+    if (openingCount > 0 && openingDia > 0) {
+      const holeVol = Math.PI * (openingDia / 2) ** 2 * wallT;
+      volume = Math.max(0, volume - openingCount * holeVol);
+    }
+  } else if (["box_culvert", "rectangular_utility_chamber", "pipe_headwall"].includes(elementType)) {
+    const iw = IW || W || 1;
+    const ih = IH2 || H || 1;
+    const wt = WT || T || 0.15;
+    const tst = TST || (elementType === "box_culvert" ? 0.2 : 0);
+    const bst = BST || (Number(dims.baseThickness ?? 0) / 1000) || 0.2;
+    const l = L || 1;
+    const OW = iw + 2 * wt;
+    const OH = ih + tst + bst;
+    volume = (OW * OH - iw * ih) * l;
+    surfaceArea = 2 * (OW * l + OH * l + OW * OH);
+    const openingCount = Number(dims.openingCount ?? 0);
+    const openingDia = Number(dims.openingDiameter ?? 0) / 1000;
+    if (openingCount > 0 && openingDia > 0) {
+      const holeVol = Math.PI * (openingDia / 2) ** 2 * wt;
+      volume = Math.max(0, volume - openingCount * holeVol);
+    }
   } else if (["wall_panel", "sandwich_panel"].includes(elementType)) {
     const w = W || L || 1;
     const h = H || 1;

@@ -9,6 +9,7 @@
 export interface BBSRow {
   barMark: string;
   element: string;
+  barType?: string;
   diameter: number;
   shapeCode: string;
   quantity: number;
@@ -26,4 +27,6 @@ export interface BBSRow {
   totalLength: number;
   unitWeight: number;
   totalWeight: number;
+  /** @nullable */
+  remarks?: string | null;
 }

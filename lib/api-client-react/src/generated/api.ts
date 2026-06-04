@@ -24,6 +24,8 @@ import type {
   AIParsedResult,
   AIReinforcementRequest,
   AIReinforcementResult,
+  AIValidationRequest,
+  AIValidationResult,
   AutoArrangeResult,
   BBSResult,
   DashboardStats,
@@ -2270,6 +2272,77 @@ export const useAiSuggestReinforcement = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getAiSuggestReinforcementMutationOptions(options));
+    }
+
+export const getAiValidateDesignUrl = () => {
+
+
+
+
+  return `/api/ai/validate-design`
+}
+
+/**
+ * @summary Validate an element's reinforcement against design rules
+ */
+export const aiValidateDesign = async (aIValidationRequest: AIValidationRequest, options?: RequestInit): Promise<AIValidationResult> => {
+
+  return customFetch<AIValidationResult>(getAiValidateDesignUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      aIValidationRequest,)
+  }
+);}
+
+
+
+
+export const getAiValidateDesignMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof aiValidateDesign>>, TError,{data: BodyType<AIValidationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof aiValidateDesign>>, TError,{data: BodyType<AIValidationRequest>}, TContext> => {
+
+const mutationKey = ['aiValidateDesign'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof aiValidateDesign>>, {data: BodyType<AIValidationRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  aiValidateDesign(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AiValidateDesignMutationResult = NonNullable<Awaited<ReturnType<typeof aiValidateDesign>>>
+    export type AiValidateDesignMutationBody = BodyType<AIValidationRequest>
+    export type AiValidateDesignMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Validate an element's reinforcement against design rules
+ */
+export const useAiValidateDesign = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof aiValidateDesign>>, TError,{data: BodyType<AIValidationRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof aiValidateDesign>>,
+        TError,
+        {data: BodyType<AIValidationRequest>},
+        TContext
+      > => {
+      return useMutation(getAiValidateDesignMutationOptions(options));
     }
 
 export const getListTransportPlansUrl = () => {

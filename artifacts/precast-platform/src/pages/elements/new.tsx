@@ -27,6 +27,11 @@ const ELEMENT_TYPES: { id: ElementInputElementType; label: string; group: string
   { id: "box_culvert",    label: "Box Culvert",     group: "Drainage", icon: "□" },
   { id: "manhole_ring",   label: "Manhole Ring",    group: "Drainage", icon: "◎" },
   { id: "manhole_base",   label: "Manhole Base",    group: "Drainage", icon: "◎" },
+  { id: "cone_section",   label: "Cone Section",    group: "Drainage", icon: "◭" },
+  { id: "catch_pit",      label: "Catch Pit",       group: "Drainage", icon: "◉" },
+  { id: "chamber",        label: "Chamber",         group: "Drainage", icon: "◍" },
+  { id: "rectangular_utility_chamber", label: "Rect. Utility Chamber", group: "Drainage", icon: "▣" },
+  { id: "pipe_headwall",  label: "Pipe Headwall",   group: "Drainage", icon: "◰" },
   { id: "u_drain",        label: "U-Drain",         group: "Drainage", icon: "⊔" },
   { id: "l_wall",         label: "L-Wall",          group: "Drainage", icon: "⌐" },
   // Specialised

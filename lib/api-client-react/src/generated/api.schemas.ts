@@ -128,6 +128,11 @@ export const ElementElementType = {
   u_drain: 'u_drain',
   l_wall: 'l_wall',
   tunnel_segment: 'tunnel_segment',
+  cone_section: 'cone_section',
+  catch_pit: 'catch_pit',
+  chamber: 'chamber',
+  rectangular_utility_chamber: 'rectangular_utility_chamber',
+  pipe_headwall: 'pipe_headwall',
   custom: 'custom',
 } as const;
 
@@ -248,6 +253,11 @@ export const ElementInputElementType = {
   u_drain: 'u_drain',
   l_wall: 'l_wall',
   tunnel_segment: 'tunnel_segment',
+  cone_section: 'cone_section',
+  catch_pit: 'catch_pit',
+  chamber: 'chamber',
+  rectangular_utility_chamber: 'rectangular_utility_chamber',
+  pipe_headwall: 'pipe_headwall',
   custom: 'custom',
 } as const;
 
@@ -394,6 +404,7 @@ export interface ReinforcementBarUpdate {
 export interface BBSRow {
   barMark: string;
   element: string;
+  barType?: string;
   diameter: number;
   shapeCode: string;
   quantity: number;
@@ -411,6 +422,8 @@ export interface BBSRow {
   totalLength: number;
   unitWeight: number;
   totalWeight: number;
+  /** @nullable */
+  remarks?: string | null;
 }
 
 export interface BBSSummary {
@@ -563,6 +576,31 @@ export interface AIReinforcementResult {
   suggestions: ReinforcementBarInput[];
   explanation: string;
   standardReference: string;
+}
+
+export interface AIValidationRequest {
+  elementId: number;
+}
+
+export type AIValidationWarningSeverity = typeof AIValidationWarningSeverity[keyof typeof AIValidationWarningSeverity];
+
+
+export const AIValidationWarningSeverity = {
+  warning: 'warning',
+  error: 'error',
+} as const;
+
+export interface AIValidationWarning {
+  severity: AIValidationWarningSeverity;
+  category: string;
+  message: string;
+}
+
+export interface AIValidationResult {
+  elementId: number;
+  valid: boolean;
+  warnings: AIValidationWarning[];
+  checkedAt: string;
 }
 
 export interface TrailerConfig {

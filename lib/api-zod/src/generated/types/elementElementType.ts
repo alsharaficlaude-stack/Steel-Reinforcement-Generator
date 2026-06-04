@@ -27,5 +27,10 @@ export const ElementElementType = {
   u_drain: 'u_drain',
   l_wall: 'l_wall',
   tunnel_segment: 'tunnel_segment',
+  cone_section: 'cone_section',
+  catch_pit: 'catch_pit',
+  chamber: 'chamber',
+  rectangular_utility_chamber: 'rectangular_utility_chamber',
+  pipe_headwall: 'pipe_headwall',
   custom: 'custom',
 } as const;
