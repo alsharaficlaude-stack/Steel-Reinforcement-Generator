@@ -8,3 +8,4 @@
 - [3D viewers can't be screenshot-verified](webgl-screenshot-limitation.md) — screenshot tool's headless browser has no WebGL; R3F/Three viewers show fallback, verify via typecheck + non-WebGL data panels.
 - [3D viewer component toggles](viewer-component-toggles.md) — element-overview.tsx: one independent Vis toggle per reinforcement group; never couple two groups in one gate (LWall base bug); chamber/box-chamber/headwall routing.
 - [Openings & shear-nib modeling](openings-and-shear-nib.md) — per-opening {diameter,elevation} via getOpenings (2 copies in sync); nib = collar around each penetration mirrored across 3D/drawing/steel/volume/validation.
+- [Transport viewer shapes & dim keys](transport-viewer-shapes.md) — visual `shape` params (taper/wall/flange) are separate from load-math bbox; extractDims reads stale short keys, forms persist long keys.

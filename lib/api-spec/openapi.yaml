@@ -1608,6 +1608,22 @@ components:
             weightTonnes:
               type: number
           required: [length, width, height, weightTonnes]
+        shape:
+          type: object
+          description: >-
+            Optional real shape parameters carried from the element so the
+            transport silhouette matches its true proportions. Absent values
+            fall back to bounding-box approximations. Does not affect load math.
+          properties:
+            taperRatio:
+              type: number
+              description: cone_section top/base diameter ratio (topDiameter ÷ externalDiameter)
+            wallThickness:
+              type: number
+              description: u_drain channel wall thickness in metres
+            flangeThickness:
+              type: number
+              description: double_tee top flange thickness in metres
         x:
           type: number
           description: Position from trailer front edge in metres

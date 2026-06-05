@@ -37,12 +37,21 @@ type TrailerConfig = {
 
 type PlacedElementDims = { length: number; width: number; height: number; weightTonnes: number };
 
+// Optional real shape parameters carried from the element. When absent,
+// buildGeometry falls back to bounding-box approximations. Load math never reads this.
+type PlacedElementShape = {
+  taperRatio?: number;      // cone_section top/base diameter ratio
+  wallThickness?: number;   // u_drain channel wall thickness (m)
+  flangeThickness?: number; // double_tee top flange thickness (m)
+};
+
 export type PlacedElement = {
   id: string;
   elementId: number;
   elementName: string;
   elementType: string;
   dims: PlacedElementDims;
+  shape?: PlacedElementShape;
   x: number;
   y: number;
   z: number;
@@ -295,7 +304,7 @@ function shapeOf(type: string): ElementShape {
   }
 }
 
-function buildGeometry(type: string, w: number, h: number, l: number): THREE.BufferGeometry {
+function buildGeometry(type: string, w: number, h: number, l: number, sp?: PlacedElementShape): THREE.BufferGeometry {
   const W = Math.max(0.02, w), H = Math.max(0.02, h), L = Math.max(0.02, l);
   const shape = shapeOf(type);
 
@@ -314,7 +323,8 @@ function buildGeometry(type: string, w: number, h: number, l: number): THREE.Buf
   // Tapered cone section (frustum, axis = Y)
   if (shape === "frustum") {
     const rB = Math.min(W, L) / 2;
-    return new THREE.CylinderGeometry(rB * 0.55, rB, H, 24);
+    const ratio = sp?.taperRatio != null ? Math.min(1, Math.max(0.05, sp.taperRatio)) : 0.55;
+    return new THREE.CylinderGeometry(rB * ratio, rB, H, 24);
   }
   // Rectangular families (beam, slab, wall panel, box culvert, …)
   if (shape === "box") {
@@ -328,7 +338,8 @@ function buildGeometry(type: string, w: number, h: number, l: number): THREE.Buf
 
   if (shape === "dtee") {
     // Double-tee: flange across the top with two stems (π profile)
-    const ft = H * 0.28, sw = W * 0.16, sx = W * 0.26;
+    const ft = sp?.flangeThickness != null ? Math.min(H * 0.6, Math.max(H * 0.05, sp.flangeThickness)) : H * 0.28;
+    const sw = W * 0.16, sx = W * 0.26;
     profile.moveTo(-w2, h2);
     profile.lineTo(w2, h2);
     profile.lineTo(w2, h2 - ft);
@@ -344,7 +355,10 @@ function buildGeometry(type: string, w: number, h: number, l: number): THREE.Buf
     profile.closePath();
   } else if (shape === "uchan") {
     // U-drain: open-top channel
-    const t = Math.min(W, H) * 0.18;
+    const t = Math.min(
+      sp?.wallThickness != null ? Math.max(0.01, sp.wallThickness) : Math.min(W, H) * 0.18,
+      Math.min(W, H) * 0.45,
+    );
     profile.moveTo(-w2, -h2);
     profile.lineTo(w2, -h2);
     profile.lineTo(w2, h2);
@@ -386,8 +400,9 @@ function buildGeometry(type: string, w: number, h: number, l: number): THREE.Buf
   return g;
 }
 
-function useElementGeometry(type: string, w: number, h: number, l: number) {
-  const geometry = useMemo(() => buildGeometry(type, w, h, l), [type, w, h, l]);
+function useElementGeometry(type: string, w: number, h: number, l: number, sp?: PlacedElementShape) {
+  const spKey = sp ? JSON.stringify(sp) : "";
+  const geometry = useMemo(() => buildGeometry(type, w, h, l, sp), [type, w, h, l, spKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const edges = useMemo(() => new THREE.EdgesGeometry(geometry), [geometry]);
   useEffect(() => () => { geometry.dispose(); edges.dispose(); }, [geometry, edges]);
   return { geometry, edges };
@@ -406,7 +421,7 @@ function ElementMesh({ el, trailer, selected, onSelect, onDragStart }: {
   const threeY = trailer.deckHeight + el.z + eH / 2;
   const threeZ = el.x + eLen / 2 - trailer.trailerLength / 2;
   const col = el.color ?? "#3b82f6";
-  const { geometry, edges } = useElementGeometry(el.elementType, eWid, eH, eLen);
+  const { geometry, edges } = useElementGeometry(el.elementType, eWid, eH, eLen, el.shape);
 
   return (
     <group position={[threeX, threeY, threeZ]}>

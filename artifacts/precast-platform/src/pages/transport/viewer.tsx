@@ -58,6 +58,32 @@ type DragState = {
   eWid: number;
 };
 
+function extractShapeParams(el: ElementWithProject): PlacedElement["shape"] | undefined {
+  const d = (el.dimensions as Record<string, number | undefined>) ?? {};
+  const toM = (v?: number) => (v == null ? undefined : v / 1000);
+  switch (el.elementType) {
+    case "cone_section": {
+      const top = d.topDiameter;
+      const base = d.externalDiameter;
+      if (top != null && base != null && base > 0) {
+        const ratio = top / base;
+        if (ratio > 0 && ratio <= 1) return { taperRatio: ratio };
+      }
+      return undefined;
+    }
+    case "u_drain": {
+      const wt = toM(d.wallThickness);
+      return wt != null && wt > 0 ? { wallThickness: wt } : undefined;
+    }
+    case "double_tee": {
+      const ft = toM(d.thickness);
+      return ft != null && ft > 0 ? { flangeThickness: ft } : undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
 function extractDims(el: ElementWithProject): { length: number; width: number; height: number; weightTonnes: number } {
   const d = (el.dimensions as Record<string, number | undefined>) ?? {};
   const mm = (v?: number, fb = 500) => (v ?? fb) / 1000;
@@ -175,6 +201,7 @@ export default function TransportViewer() {
   const addElement = useCallback((el: ElementWithProject) => {
     if (!trailer) return;
     const dims = extractDims(el);
+    const shape = extractShapeParams(el);
     const ci = colorIndex % ELEMENT_COLORS.length;
     const newEl: PlacedElement = {
       id: crypto.randomUUID(),
@@ -182,6 +209,7 @@ export default function TransportViewer() {
       elementName: el.name,
       elementType: el.elementType,
       dims,
+      ...(shape ? { shape } : {}),
       x: 0, y: 0, z: 0,
       rotationDeg: 0,
       flipped: false,

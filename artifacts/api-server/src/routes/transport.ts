@@ -28,12 +28,19 @@ type TrailerConfig = {
 
 type PlacedElementDims = { length: number; width: number; height: number; weightTonnes: number };
 
+type PlacedElementShape = {
+  taperRatio?: number;
+  wallThickness?: number;
+  flangeThickness?: number;
+};
+
 type PlacedElement = {
   id: string;
   elementId: number;
   elementName: string;
   elementType: string;
   dims: PlacedElementDims;
+  shape?: PlacedElementShape;
   x: number;
   y: number;
   z: number;

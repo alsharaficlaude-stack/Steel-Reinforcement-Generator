@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PlacedElementDims } from './placedElementDims';
+import type { PlacedElementShape } from './placedElementShape';
 
 export interface PlacedElement {
   /** UUID for this placement */
@@ -15,6 +16,8 @@ export interface PlacedElement {
   elementType: string;
   /** Cached element dims (length, width, height, weightTonnes) */
   dims: PlacedElementDims;
+  /** Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math. */
+  shape?: PlacedElementShape;
   /** Position from trailer front edge in metres */
   x: number;
   /** Position from trailer left edge in metres */

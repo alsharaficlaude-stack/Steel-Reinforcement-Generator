@@ -800,6 +800,11 @@ export const ListTransportPlansResponseItem = zod.object({
   "height": zod.number(),
   "weightTonnes": zod.number()
 }).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "shape": zod.object({
+  "taperRatio": zod.number().optional().describe('cone_section top\/base diameter ratio (topDiameter ÷ externalDiameter)'),
+  "wallThickness": zod.number().optional().describe('u_drain channel wall thickness in metres'),
+  "flangeThickness": zod.number().optional().describe('double_tee top flange thickness in metres')
+}).optional().describe('Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math.'),
   "x": zod.number().describe('Position from trailer front edge in metres'),
   "y": zod.number().describe('Position from trailer left edge in metres'),
   "z": zod.number().describe('Height above deck in metres (for stacking)'),
@@ -844,6 +849,11 @@ export const CreateTransportPlanBody = zod.object({
   "height": zod.number(),
   "weightTonnes": zod.number()
 }).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "shape": zod.object({
+  "taperRatio": zod.number().optional().describe('cone_section top\/base diameter ratio (topDiameter ÷ externalDiameter)'),
+  "wallThickness": zod.number().optional().describe('u_drain channel wall thickness in metres'),
+  "flangeThickness": zod.number().optional().describe('double_tee top flange thickness in metres')
+}).optional().describe('Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math.'),
   "x": zod.number().describe('Position from trailer front edge in metres'),
   "y": zod.number().describe('Position from trailer left edge in metres'),
   "z": zod.number().describe('Height above deck in metres (for stacking)'),
@@ -890,6 +900,11 @@ export const GetTransportPlanResponse = zod.object({
   "height": zod.number(),
   "weightTonnes": zod.number()
 }).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "shape": zod.object({
+  "taperRatio": zod.number().optional().describe('cone_section top\/base diameter ratio (topDiameter ÷ externalDiameter)'),
+  "wallThickness": zod.number().optional().describe('u_drain channel wall thickness in metres'),
+  "flangeThickness": zod.number().optional().describe('double_tee top flange thickness in metres')
+}).optional().describe('Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math.'),
   "x": zod.number().describe('Position from trailer front edge in metres'),
   "y": zod.number().describe('Position from trailer left edge in metres'),
   "z": zod.number().describe('Height above deck in metres (for stacking)'),
@@ -937,6 +952,11 @@ export const UpdateTransportPlanBody = zod.object({
   "height": zod.number(),
   "weightTonnes": zod.number()
 }).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "shape": zod.object({
+  "taperRatio": zod.number().optional().describe('cone_section top\/base diameter ratio (topDiameter ÷ externalDiameter)'),
+  "wallThickness": zod.number().optional().describe('u_drain channel wall thickness in metres'),
+  "flangeThickness": zod.number().optional().describe('double_tee top flange thickness in metres')
+}).optional().describe('Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math.'),
   "x": zod.number().describe('Position from trailer front edge in metres'),
   "y": zod.number().describe('Position from trailer left edge in metres'),
   "z": zod.number().describe('Height above deck in metres (for stacking)'),
@@ -975,6 +995,11 @@ export const UpdateTransportPlanResponse = zod.object({
   "height": zod.number(),
   "weightTonnes": zod.number()
 }).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "shape": zod.object({
+  "taperRatio": zod.number().optional().describe('cone_section top\/base diameter ratio (topDiameter ÷ externalDiameter)'),
+  "wallThickness": zod.number().optional().describe('u_drain channel wall thickness in metres'),
+  "flangeThickness": zod.number().optional().describe('double_tee top flange thickness in metres')
+}).optional().describe('Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math.'),
   "x": zod.number().describe('Position from trailer front edge in metres'),
   "y": zod.number().describe('Position from trailer left edge in metres'),
   "z": zod.number().describe('Height above deck in metres (for stacking)'),
@@ -1042,6 +1067,11 @@ export const AutoArrangeTransportPlanResponse = zod.object({
   "height": zod.number(),
   "weightTonnes": zod.number()
 }).describe('Cached element dims (length, width, height, weightTonnes)'),
+  "shape": zod.object({
+  "taperRatio": zod.number().optional().describe('cone_section top\/base diameter ratio (topDiameter ÷ externalDiameter)'),
+  "wallThickness": zod.number().optional().describe('u_drain channel wall thickness in metres'),
+  "flangeThickness": zod.number().optional().describe('double_tee top flange thickness in metres')
+}).optional().describe('Optional real shape parameters carried from the element so the transport silhouette matches its true proportions. Absent values fall back to bounding-box approximations. Does not affect load math.'),
   "x": zod.number().describe('Position from trailer front edge in metres'),
   "y": zod.number().describe('Position from trailer left edge in metres'),
   "z": zod.number().describe('Height above deck in metres (for stacking)'),

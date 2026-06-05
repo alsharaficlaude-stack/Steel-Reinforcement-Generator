@@ -40,6 +40,7 @@ export * from './liftPoint';
 export * from './materialTakeoff';
 export * from './placedElement';
 export * from './placedElementDims';
+export * from './placedElementShape';
 export * from './project';
 export * from './projectConcreteStandard';
 export * from './projectInput';
