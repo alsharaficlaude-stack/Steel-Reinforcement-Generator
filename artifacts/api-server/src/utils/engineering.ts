@@ -145,6 +145,49 @@ function n(v: unknown, fallback = 0): number {
   return Number.isFinite(x) && x !== 0 ? x : (v === 0 || v === "0" ? 0 : fallback);
 }
 
+export interface Opening {
+  diameter: number;
+  elevation: number;
+}
+
+/**
+ * Canonical pipe-opening list for an element. Prefers the per-opening
+ * `dimensions.openings` array (each with its own diameter/elevation) and falls
+ * back to the legacy single-diameter model (openingCount × openingDiameter at a
+ * shared openingElevation) so older elements keep generating correctly.
+ */
+export function getOpenings(dims: Record<string, unknown>): Opening[] {
+  const raw = (dims as { openings?: unknown }).openings;
+  if (Array.isArray(raw) && raw.length > 0) {
+    const list = raw
+      .map((o) => {
+        const obj = (o ?? {}) as Record<string, unknown>;
+        return {
+          diameter: Number(obj.diameter) || 0,
+          elevation: Number(obj.elevation) || 0,
+        };
+      })
+      .filter((o) => o.diameter > 0);
+    if (list.length > 0) return list;
+  }
+  const count = Math.round(Number(dims.openingCount) || 0);
+  const diameter = Number(dims.openingDiameter) || 0;
+  const elevation = Number(dims.openingElevation) || 0;
+  if (count > 0 && diameter > 0) {
+    return Array.from({ length: count }, () => ({ diameter, elevation }));
+  }
+  return [];
+}
+
+/** Group openings by diameter, returning [diameter, count] pairs. */
+function openingsByDiameter(openings: Opening[]): [number, number][] {
+  const map = new Map<number, number>();
+  for (const o of openings) {
+    if (o.diameter > 0) map.set(o.diameter, (map.get(o.diameter) ?? 0) + 1);
+  }
+  return [...map.entries()];
+}
+
 // ─── Shared component generators ─────────────────────────────────────────────
 
 /** Lifting steel: anchor bars, anchor support bars and local strengthening. */
@@ -166,43 +209,45 @@ function addLifting(b: Builder, cover: number, maxDimMm: number, heightMm: numbe
 }
 
 /**
- * Shear nib / corbel ledge reinforcement — generated automatically whenever the
- * nib width and height are both > 0. U-bars, L-bars, closed stirrups and a
- * development ring around the ledge.
+ * Shear-nib reinforcement — a concrete collar/haunch around each pipe
+ * penetration (not a floating internal ledge). For every opening it adds U-bars
+ * and L-bars wrapping the collar, closed stirrups, and a development ring
+ * framing the bore. Generated only where openings exist and the nib is sized.
  */
 function addShearNib(
   b: Builder, cover: number, nibW: number, nibH: number, nibDia: number,
-  perimeterMeanDia: number, rectPerimeter?: { w: number; h: number },
+  openings: Opening[],
 ) {
-  const spacing = 200;
-  const count = rectPerimeter
-    ? Math.max(4, Math.ceil((2 * (rectPerimeter.w + rectPerimeter.h)) / spacing))
-    : barsAround(perimeterMeanDia, spacing, MIN_VERTICAL_BARS);
-
-  b.add({
-    barType: "main", diameter: nibDia, quantity: count, shapeCode: "25",
-    zone: "SHEAR NIB U-BARS", spacing,
-    dimensionA: Math.round(nibH - cover), dimensionB: Math.round(nibW),
-    notes: "Nib U-bars",
-  });
-  b.add({
-    barType: "main", diameter: nibDia, quantity: count, shapeCode: "11",
-    zone: "SHEAR NIB L-BARS", spacing,
-    dimensionA: Math.round(nibW + anchorageLength(nibDia)), dimensionB: Math.round(nibH),
-    notes: "Nib L-bars anchored into wall",
-  });
-  b.add({
-    barType: "stirrup", diameter: nibDia, quantity: count, shapeCode: "51",
-    zone: "SHEAR NIB STIRRUPS", spacing,
-    dimensionA: Math.max(40, Math.round(nibW - 2 * cover)),
-    dimensionB: Math.max(40, Math.round(nibH - 2 * cover)),
-    notes: "Closed stirrups (with hooks)",
-  });
-  if (!rectPerimeter) {
+  if (nibW <= 0 || nibH <= 0) return;
+  const spacing = 150;
+  for (const [dia, cnt] of openingsByDiameter(openings)) {
+    // Collar bars are distributed around the bore perimeter (plus the nib
+    // projection), one set per opening of this diameter.
+    const perBar = Math.max(6, barsAround(dia + nibW, spacing, 6));
+    const count = perBar * cnt;
     b.add({
-      barType: "circular", diameter: nibDia, quantity: 2, shapeCode: "60",
-      zone: "SHEAR NIB RING", dimensionA: Math.round(perimeterMeanDia),
-      notes: "Development ring around ledge",
+      barType: "main", diameter: nibDia, quantity: count, shapeCode: "25",
+      zone: "SHEAR NIB U-BARS", spacing,
+      dimensionA: Math.round(nibH - cover), dimensionB: Math.round(nibW),
+      notes: `Collar U-bars around Ø${dia} penetration`,
+    });
+    b.add({
+      barType: "main", diameter: nibDia, quantity: count, shapeCode: "11",
+      zone: "SHEAR NIB L-BARS", spacing,
+      dimensionA: Math.round(nibW + anchorageLength(nibDia)), dimensionB: Math.round(nibH),
+      notes: "Collar L-bars anchored into wall",
+    });
+    b.add({
+      barType: "stirrup", diameter: nibDia, quantity: count, shapeCode: "51",
+      zone: "SHEAR NIB STIRRUPS", spacing,
+      dimensionA: Math.max(40, Math.round(nibW - 2 * cover)),
+      dimensionB: Math.max(40, Math.round(nibH - 2 * cover)),
+      notes: "Closed collar stirrups (with hooks)",
+    });
+    b.add({
+      barType: "circular", diameter: nibDia, quantity: 2 * cnt, shapeCode: "60",
+      zone: "SHEAR NIB RING", dimensionA: Math.round(dia + nibW),
+      notes: "Development ring framing penetration",
     });
   }
 }
@@ -213,35 +258,41 @@ function addShearNib(
  * `interrupted` lets the caller pass cage bars whose quantity should be trimmed.
  */
 function addOpenings(
-  b: Builder, openingCount: number, openingDia: number, trimDia: number,
+  b: Builder, openings: Opening[], trimDia: number,
   interrupted: { vertical?: SuggestedBar[]; ring?: SuggestedBar[]; vertSpacing: number; ringSpacing: number },
 ) {
-  if (openingCount <= 0 || openingDia <= 0) return;
+  if (openings.length === 0) return;
   const lap = lapLength(trimDia);
-  const trimLen = Math.round(openingDia + 2 * lap);
 
-  b.add({
-    barType: "main", diameter: trimDia, quantity: openingCount * 4, shapeCode: "00",
-    zone: "OPENING TRIMMER", dimensionA: trimLen,
-    notes: "2 vert + 2 horiz trimmers per opening",
-  });
-  b.add({
-    barType: "main", diameter: trimDia, quantity: openingCount * 2, shapeCode: "25",
-    zone: "OPENING U-BARS", dimensionA: Math.round(openingDia / 2 + lap), dimensionB: Math.round(openingDia),
-    notes: "U-bars lapped past opening edge",
-  });
-  b.add({
-    barType: "circular", diameter: trimDia, quantity: openingCount * 2, shapeCode: "60",
-    zone: "OPENING RING", dimensionA: Math.round(openingDia + 100),
-    notes: "Additional rings framing opening",
-  });
+  // One scheduled bar line per distinct opening diameter (quantity scaled by
+  // how many openings share that diameter).
+  for (const [dia, cnt] of openingsByDiameter(openings)) {
+    b.add({
+      barType: "main", diameter: trimDia, quantity: cnt * 4, shapeCode: "00",
+      zone: "OPENING TRIMMER", dimensionA: Math.round(dia + 2 * lap),
+      notes: `2 vert + 2 horiz trimmers per Ø${dia} opening`,
+    });
+    b.add({
+      barType: "main", diameter: trimDia, quantity: cnt * 2, shapeCode: "25",
+      zone: "OPENING U-BARS", dimensionA: Math.round(dia / 2 + lap), dimensionB: Math.round(dia),
+      notes: "U-bars lapped past opening edge",
+    });
+    b.add({
+      barType: "circular", diameter: trimDia, quantity: cnt * 2, shapeCode: "60",
+      zone: "OPENING RING", dimensionA: Math.round(dia + 100),
+      notes: "Additional rings framing opening",
+    });
+  }
 
-  // Interrupted-bar adjustment — reduce the cage bars cut through by the holes.
-  const vReduce = openingCount * Math.max(1, Math.ceil(openingDia / interrupted.vertSpacing));
+  // Interrupted-bar adjustment — reduce the cage bars cut through by the holes
+  // (summed across every opening at its own diameter).
+  const vReduce = openings.reduce(
+    (s, o) => s + Math.max(1, Math.ceil(o.diameter / interrupted.vertSpacing)), 0);
   for (const bar of interrupted.vertical ?? []) {
     bar.quantity = Math.max(MIN_VERTICAL_BARS, bar.quantity - vReduce);
   }
-  const rReduce = openingCount * Math.max(1, Math.ceil(openingDia / interrupted.ringSpacing));
+  const rReduce = openings.reduce(
+    (s, o) => s + Math.max(1, Math.ceil(o.diameter / interrupted.ringSpacing)), 0);
   for (const bar of interrupted.ring ?? []) {
     bar.quantity = Math.max(2, bar.quantity - rReduce);
   }
@@ -322,17 +373,12 @@ function suggestCircularChamber(
     });
   }
 
-  // ── Shear nib (auto when nib width & height > 0) ───────────────────────────
+  // ── Openings (pipe penetrations) + shear-nib collars ───────────────────────
+  const openings = getOpenings(dims);
   const nibW = n(dims.shearNibWidth, 0);
   const nibH = n(dims.shearNibHeight, 0);
-  if (nibW > 0 && nibH > 0) {
-    addShearNib(b, cover, nibW, nibH, nibDia, ID - nibW);
-  }
-
-  // ── Openings (pipe penetrations) ───────────────────────────────────────────
-  const openingCount = Math.round(n(dims.openingCount, 0));
-  const openingDia = n(dims.openingDiameter, 0);
-  addOpenings(b, openingCount, openingDia, vertDia, {
+  addShearNib(b, cover, nibW, nibH, nibDia, openings);
+  addOpenings(b, openings, vertDia, {
     vertical: [innerVert, outerVert], ring: [innerRing, outerRing],
     vertSpacing, ringSpacing,
   });
@@ -384,17 +430,12 @@ function suggestBoxChamber(
   // ── Wall/corner ties ───────────────────────────────────────────────────────
   b.add({ barType: "link", diameter: distDia, quantity: Math.max(2, Math.ceil(IW / 300)), shapeCode: "51", zone: "CORNER TIE", dimensionA: Math.max(40, Math.round(WT - 2 * cover)), dimensionB: Math.max(40, Math.round(WT - 2 * cover)), notes: "Corner ties" });
 
-  // ── Shear nib ──────────────────────────────────────────────────────────────
+  // ── Openings + shear-nib collars ──────────────────────────────────────────
+  const openings = getOpenings(dims);
   const nibW = n(dims.shearNibWidth, 0);
   const nibH = n(dims.shearNibHeight, 0);
-  if (nibW > 0 && nibH > 0) {
-    addShearNib(b, cover, nibW, nibH, n(dims.nibBarDia, 12), 0, { w: IW, h: IH });
-  }
-
-  // ── Openings ───────────────────────────────────────────────────────────────
-  const openingCount = Math.round(n(dims.openingCount, 0));
-  const openingDia = n(dims.openingDiameter, 0);
-  addOpenings(b, openingCount, openingDia, mainDia, {
+  addShearNib(b, cover, nibW, nibH, n(dims.nibBarDia, 12), openings);
+  addOpenings(b, openings, mainDia, {
     vertical: [innerWallV, outerWallV], ring: [], vertSpacing: sp, ringSpacing: sp,
   });
 
@@ -743,34 +784,37 @@ export function validateDesign(
     }
   }
 
-  // ── Shear nib ───────────────────────────────────────────────────────────────
+  // ── Openings + shear nib ─────────────────────────────────────────────────
+  const openings = getOpenings(dims);
   const nibW = n(dims.shearNibWidth, 0);
   const nibH = n(dims.shearNibHeight, 0);
-  if (nibW > 0 && nibH > 0 && !hasZone("NIB")) {
-    warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but no nib reinforcement was generated." });
+  if (nibW > 0 && nibH > 0) {
+    // A shear nib is a collar around a penetration — meaningless without openings.
+    if (openings.length === 0) {
+      warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but there are no openings for the nib collar to wrap — add at least one opening or clear the nib size." });
+    } else if (!hasZone("NIB")) {
+      warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but no nib reinforcement was generated." });
+    }
   }
-
-  // ── Openings ─────────────────────────────────────────────────────────────
-  const openingCount = Math.round(n(dims.openingCount, 0));
-  const openingDia = n(dims.openingDiameter, 0);
-  if (openingCount > 0 && openingDia > 0) {
+  if (openings.length > 0) {
     if (!hasZone("OPENING")) {
       warnings.push({ severity: "error", category: "opening", message: "Openings are defined but no trimming reinforcement was generated." });
     }
-    // Opening clash checks (size + elevation within the wall).
+    // Opening clash checks (size + elevation within the wall), per opening.
     const H = n(dims.height, 0);
-    const elev = n(dims.openingElevation, 0);
-    if (H > 0 && openingDia > H - 2 * cover) {
-      warnings.push({ severity: "error", category: "opening", message: `Opening Ø${openingDia}mm does not fit within the wall height (clear ${Math.round(H - 2 * cover)}mm).` });
-    } else if (H > 0 && elev > 0) {
-      // Elevation is the centreline height of the opening above the base.
-      if (elev - openingDia / 2 < cover) {
-        warnings.push({ severity: "error", category: "opening", message: `Opening at elevation ${elev}mm sits too low — its lower edge breaches the ${cover}mm cover to the base.` });
+    openings.forEach((o, i) => {
+      const label = openings.length > 1 ? ` ${i + 1}` : "";
+      if (H > 0 && o.diameter > H - 2 * cover) {
+        warnings.push({ severity: "error", category: "opening", message: `Opening${label} Ø${o.diameter}mm does not fit within the wall height (clear ${Math.round(H - 2 * cover)}mm).` });
+      } else if (H > 0 && o.elevation > 0) {
+        if (o.elevation - o.diameter / 2 < cover) {
+          warnings.push({ severity: "error", category: "opening", message: `Opening${label} at elevation ${o.elevation}mm sits too low — its lower edge breaches the ${cover}mm cover to the base.` });
+        }
+        if (o.elevation + o.diameter / 2 > H - cover) {
+          warnings.push({ severity: "error", category: "opening", message: `Opening${label} at elevation ${o.elevation}mm sits too high — its upper edge breaches the ${cover}mm cover to the top (wall ${H}mm).` });
+        }
       }
-      if (elev + openingDia / 2 > H - cover) {
-        warnings.push({ severity: "error", category: "opening", message: `Opening at elevation ${elev}mm sits too high — its upper edge breaches the ${cover}mm cover to the top (wall ${H}mm).` });
-      }
-    }
+    });
     const ID = n(dims.internalDiameter, 0);
     if (ID > 0) {
       // Use the largest actually-generated wall vertical bar (conservative), not just the dims hint.
@@ -779,9 +823,9 @@ export function validateDesign(
         ? Math.max(...wallVerts.map((b) => b.diameter))
         : n(dims.verticalBarDia, 12);
       const circ = Math.PI * ID;
-      const used = openingCount * (openingDia + 2 * lapLength(actualVertDia));
+      const used = openings.reduce((s, o) => s + o.diameter + 2 * lapLength(actualVertDia), 0);
       if (used > 0.6 * circ) {
-        warnings.push({ severity: "error", category: "opening", message: `${openingCount} openings of Ø${openingDia}mm are too close together for the chamber circumference — reduce count or diameter.` });
+        warnings.push({ severity: "error", category: "opening", message: `${openings.length} openings are too close together for the chamber circumference — reduce count or diameter.` });
       }
     }
   }

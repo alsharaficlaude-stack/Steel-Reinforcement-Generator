@@ -1,4 +1,5 @@
 import type { Element, ReinforcementBar } from "@workspace/api-client-react";
+import { getOpenings } from "@/lib/openings";
 
 export type Pt = [number, number];
 
@@ -246,9 +247,19 @@ function buildNotes(
     notes.push(`Concrete volume: ${element.concreteVolume.toFixed(3)} m³`);
   if (element.steelWeight != null)
     notes.push(`Steel weight: ${element.steelWeight.toFixed(1)} kg`);
-  const oc = num(dims, "openingCount");
-  const od = num(dims, "openingDiameter");
-  if (oc > 0 && od > 0) notes.push(`${oc} no. openings ⌀${od} mm.`);
+  const openings = getOpenings(dims);
+  if (openings.length > 0) {
+    const dias = [...new Set(openings.map((o) => o.diameter))];
+    if (dias.length === 1) {
+      notes.push(`${openings.length} no. openings ⌀${dias[0]} mm.`);
+    } else {
+      notes.push(
+        `${openings.length} no. openings (${openings
+          .map((o) => `⌀${o.diameter}`)
+          .join(", ")} mm).`,
+      );
+    }
+  }
   for (const z of summariseZones(bars)) notes.push(callout(z));
   return notes;
 }
@@ -283,14 +294,17 @@ function buildCircular(
     const a = (2 * Math.PI * i) / nVert;
     plan.push(circle(rb * Math.cos(a), rb * Math.sin(a), Math.max(12, OD * 0.012), "REBAR"));
   }
-  // openings in plan
-  const oc = num(dims, "openingCount");
-  const od = num(dims, "openingDiameter");
-  if (oc > 0 && od > 0) {
-    for (let i = 0; i < oc; i++) {
-      const a = (2 * Math.PI * i) / oc;
-      plan.push(circle(rb * Math.cos(a), rb * Math.sin(a), od / 2, "VOID", true));
-    }
+  // openings in plan (each at its own diameter; nib drawn as a collar ring)
+  const openings = getOpenings(dims);
+  if (openings.length > 0) {
+    openings.forEach((o, i) => {
+      const a = (2 * Math.PI * i) / openings.length;
+      const cx = rb * Math.cos(a);
+      const cy = rb * Math.sin(a);
+      plan.push(circle(cx, cy, o.diameter / 2, "VOID", true));
+      if (nibW > 0 && nibH > 0)
+        plan.push(circle(cx, cy, o.diameter / 2 + nibW, "CONCRETE", true));
+    });
   }
   plan.push(...dimH(-ro, ro, ro + OD * 0.18, `⌀${OD} O/D`));
   plan.push(...dimH(-ri, ri, ri + ID * 0.12, `⌀${ID} I/D`));
@@ -341,11 +355,16 @@ function buildCircular(
     sec.push(line(leftOuter + wall, base * 0.3, rightOuter - wall, base * 0.3, "REBAR", true));
     sec.push(line(leftOuter + wall, base * 0.7, rightOuter - wall, base * 0.7, "REBAR", true));
   }
-  // shear nib (internal ledge)
-  if (nibW > 0 && nibH > 0) {
-    sec.push(rect(leftOuter + wall, base + H * 0.5, nibW, nibH, "CONCRETE"));
-    sec.push(rect(rightOuter - wall - nibW, base + H * 0.5, nibW, nibH, "CONCRETE"));
-    sec.push(text(0, base + H * 0.5 + nibH * 2, `SHEAR NIB ${nibW}×${nibH}`, OD * 0.05));
+  // shear nib = concrete collar around each penetration (not an internal ledge);
+  // shown projecting inward on both wall faces at each opening's elevation
+  if (nibW > 0 && nibH > 0 && openings.length > 0) {
+    for (const o of openings) {
+      const oy = base + (o.elevation > 0 ? Math.min(o.elevation, H) : H * 0.5);
+      const ch = o.diameter + 2 * nibH;
+      sec.push(rect(leftOuter + wall, oy - ch / 2, nibW, ch, "CONCRETE"));
+      sec.push(rect(rightOuter - wall - nibW, oy - ch / 2, nibW, ch, "CONCRETE"));
+    }
+    sec.push(text(0, base + H * 0.5, `SHEAR NIB COLLAR ${nibW}×${nibH}`, OD * 0.05));
   }
   sec.push(...dimV(0, totalH, leftOuter - OD * 0.18, `${totalH} HT`));
   sec.push(...dimH(leftOuter, rightOuter, totalH + OD * 0.18, `⌀${OD}`));
@@ -383,11 +402,16 @@ function buildCircular(
     const y = base + (H * i) / nR;
     elev.push(line(-ro, y, ro, y, "REBAR", true));
   }
-  // openings on face
-  if (oc > 0 && od > 0)
-    elev.push(circle(0, base + H * 0.5, od / 2, "VOID", true));
-  if (nibW > 0 && nibH > 0)
-    elev.push(text(0, base + H * 0.5, `NIB ${nibW}×${nibH}`, OD * 0.05));
+  // openings on face — each at its own diameter, with nib collar ring
+  openings.forEach((o, i) => {
+    const x = openings.length === 1 ? 0 : -ro + (OD * (i + 1)) / (openings.length + 1);
+    const oy = base + (o.elevation > 0 ? Math.min(o.elevation, H) : H * 0.5);
+    elev.push(circle(x, oy, o.diameter / 2, "VOID", true));
+    if (nibW > 0 && nibH > 0)
+      elev.push(circle(x, oy, o.diameter / 2 + nibW, "CONCRETE", true));
+  });
+  if (nibW > 0 && nibH > 0 && openings.length > 0)
+    elev.push(text(0, base + H * 0.5, `NIB COLLAR ${nibW}×${nibH}`, OD * 0.05));
   elev.push(...dimV(0, totalH, -ro - OD * 0.18, `${totalH} HT`));
   elev.push(...dimH(-ro, ro, totalH + OD * 0.18, `⌀${OD}`));
 
@@ -412,8 +436,7 @@ function buildBox(
   const L = num(dims, "length", 1000);
   const nibW = num(dims, "shearNibWidth", num(dims, "nibWidth"));
   const nibH = num(dims, "shearNibHeight", num(dims, "nibHeight"));
-  const oc = num(dims, "openingCount");
-  const od = num(dims, "openingDiameter");
+  const openings = getOpenings(dims);
 
   const OW = IW + 2 * wall;
   const OH = IH + topT + botT;
@@ -434,11 +457,16 @@ function buildBox(
   if (wn) sec.push(text(OW / 2, OH * 0.6, `Wall ${wn}`, OW * 0.045));
   const sln = zoneCallout(bars, /SLAB|TOP|BOTTOM|HORIZONTAL|DISTRIBUT/);
   if (sln) sec.push(text(OW / 2, botT * 0.5 || OH * 0.06, `Slab ${sln}`, OW * 0.045));
-  // shear nib (internal ledge)
-  if (nibW > 0 && nibH > 0) {
-    sec.push(rect(wall, botT + IH * 0.5, nibW, nibH, "CONCRETE"));
-    sec.push(rect(OW - wall - nibW, botT + IH * 0.5, nibW, nibH, "CONCRETE"));
-    sec.push(text(OW / 2, botT + IH * 0.5 + nibH * 2, `NIB ${nibW}×${nibH}`, OW * 0.045));
+  // shear nib = concrete collar around each penetration (not an internal ledge),
+  // projecting inward on both side walls at each opening's elevation
+  if (nibW > 0 && nibH > 0 && openings.length > 0) {
+    for (const o of openings) {
+      const oy = o.elevation > 0 ? Math.min(botT + o.elevation, OH) : botT + IH * 0.5;
+      const ch = o.diameter + 2 * nibH;
+      sec.push(rect(wall, oy - ch / 2, nibW, ch, "CONCRETE"));
+      sec.push(rect(OW - wall - nibW, oy - ch / 2, nibW, ch, "CONCRETE"));
+    }
+    sec.push(text(OW / 2, botT + IH * 0.5, `NIB COLLAR ${nibW}×${nibH}`, OW * 0.045));
   }
 
   // PLAN (looking down — length × outer width)
@@ -456,13 +484,21 @@ function buildBox(
   // longitudinal bars
   elev.push(line(c, c, L - c, c, "REBAR", true));
   elev.push(line(c, OH - c, L - c, OH - c, "REBAR", true));
-  // openings on the side face
-  if (oc > 0 && od > 0) {
-    for (let i = 0; i < oc; i++) {
-      const x = (L * (i + 1)) / (oc + 1);
-      elev.push(circle(x, OH * 0.5, od / 2, "VOID", true));
-    }
-    elev.push(text(L / 2, OH + L * 0.05, `${oc} no. openings ⌀${od}`, OH * 0.05));
+  // openings on the side face — each at its own diameter, with nib collar ring
+  if (openings.length > 0) {
+    openings.forEach((o, i) => {
+      const x = (L * (i + 1)) / (openings.length + 1);
+      const oy = o.elevation > 0 ? Math.min(botT + o.elevation, OH) : OH * 0.5;
+      elev.push(circle(x, oy, o.diameter / 2, "VOID", true));
+      if (nibW > 0 && nibH > 0)
+        elev.push(circle(x, oy, o.diameter / 2 + nibW, "CONCRETE", true));
+    });
+    const dias = [...new Set(openings.map((o) => o.diameter))];
+    const label =
+      dias.length === 1
+        ? `${openings.length} no. openings ⌀${dias[0]}`
+        : `${openings.length} no. openings (${dias.map((d) => `⌀${d}`).join(", ")})`;
+    elev.push(text(L / 2, OH + L * 0.05, label, OH * 0.05));
   }
   const ln = zoneCallout(bars, /LONGITUDIN|DISTRIBUT|MAIN/);
   if (ln) elev.push(text(L / 2, OH * 0.5, `Long. ${ln}`, OH * 0.05));
@@ -488,10 +524,9 @@ function buildPanel(
   const c = element.cover;
   const nibW = num(dims, "shearNibWidth", num(dims, "nibWidth"));
   const nibH = num(dims, "shearNibHeight", num(dims, "nibHeight"));
-  const oc = num(dims, "openingCount");
-  const od = num(dims, "openingDiameter");
   const ow = num(dims, "openingWidth");
   const oh = num(dims, "openingHeight");
+  const openings = getOpenings(dims);
 
   // ELEVATION (length × depth)
   const elev: DrawEntity[] = [];
@@ -505,28 +540,45 @@ function buildPanel(
     const x = c + ((L - 2 * c) * i) / nLink;
     elev.push(rect(x, c, 1, depth - 2 * c, "REBAR", true));
   }
-  // openings on the face
-  if (oc > 0 && (od > 0 || (ow > 0 && oh > 0))) {
-    for (let i = 0; i < oc; i++) {
-      const x = (L * (i + 1)) / (oc + 1);
-      if (ow > 0 && oh > 0) {
-        elev.push(rect(x - ow / 2, depth * 0.5 - oh / 2, ow, oh, "VOID", true));
-      } else {
-        elev.push(circle(x, depth * 0.5, od / 2, "VOID", true));
-      }
+  // openings on the face — rectangular (ow×oh) or per-opening circular
+  if (ow > 0 && oh > 0) {
+    const rc = Math.max(num(dims, "openingCount"), 1);
+    for (let i = 0; i < rc; i++) {
+      const x = (L * (i + 1)) / (rc + 1);
+      elev.push(rect(x - ow / 2, depth * 0.5 - oh / 2, ow, oh, "VOID", true));
     }
+    elev.push(text(L / 2, depth + L * 0.03, `${rc} no. openings ${ow}×${oh}`, depth * 0.06));
+  } else if (openings.length > 0) {
+    openings.forEach((o, i) => {
+      const x = (L * (i + 1)) / (openings.length + 1);
+      const oy = o.elevation > 0 ? Math.min(o.elevation, depth) : depth * 0.5;
+      elev.push(circle(x, oy, o.diameter / 2, "VOID", true));
+    });
+    const dias = [...new Set(openings.map((o) => o.diameter))];
     const label =
-      ow > 0 && oh > 0
-        ? `${oc} no. openings ${ow}×${oh}`
-        : `${oc} no. openings ⌀${od}`;
+      dias.length === 1
+        ? `${openings.length} no. openings ⌀${dias[0]}`
+        : `${openings.length} no. openings (${dias.map((d) => `⌀${d}`).join(", ")})`;
     elev.push(text(L / 2, depth + L * 0.03, label, depth * 0.06));
   }
-  // shear nib / corbel at end
+  // shear nib — a concrete collar around each circular penetration; falls back
+  // to a legacy end corbel only when there are no circular openings to wrap.
   if (nibW > 0 && nibH > 0) {
-    elev.push(rect(L, depth * 0.5 - nibH / 2, nibW, nibH, "CONCRETE"));
-    elev.push(
-      text(L + nibW, depth * 0.5 + nibH, `NIB ${nibW}×${nibH}`, depth * 0.06, "end"),
-    );
+    if (openings.length > 0) {
+      openings.forEach((o, i) => {
+        const x = (L * (i + 1)) / (openings.length + 1);
+        const oy = o.elevation > 0 ? Math.min(o.elevation, depth) : depth * 0.5;
+        elev.push(circle(x, oy, o.diameter / 2 + nibW, "CONCRETE"));
+      });
+      elev.push(
+        text(L / 2, depth + L * 0.07, `Shear nib collar ${nibW} wide around each opening`, depth * 0.05),
+      );
+    } else {
+      elev.push(rect(L, depth * 0.5 - nibH / 2, nibW, nibH, "CONCRETE"));
+      elev.push(
+        text(L + nibW, depth * 0.5 + nibH, `NIB ${nibW}×${nibH}`, depth * 0.06, "end"),
+      );
+    }
   }
   const en = zoneCallout(bars, /MAIN|LONGITUDIN|BOTTOM|TOP/);
   if (en) elev.push(text(L / 2, depth * 0.5, `Main ${en}`, depth * 0.06));

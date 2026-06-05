@@ -12,7 +12,7 @@ import {
   DeleteElementParams,
   GetMaterialTakeoffParams,
 } from "@workspace/api-zod";
-import { STEEL_UNIT_WEIGHT, calcBar, suggestReinforcement } from "../utils/engineering.js";
+import { STEEL_UNIT_WEIGHT, calcBar, suggestReinforcement, getOpenings } from "../utils/engineering.js";
 
 const router: IRouter = Router();
 
@@ -31,6 +31,23 @@ function stableStringify(value: unknown): string {
     );
   }
   return JSON.stringify(value);
+}
+
+// Concrete volume of the shear-nib collars (haunches) that wrap each pipe
+// penetration. Each collar is modelled as a rectangular-section torus of radial
+// thickness nibW and axial length nibH at major radius (openingRadius + nibW/2),
+// giving a per-collar volume of π·(openingDia + nibW)·nibW·nibH. Returns 0 when
+// no nib is specified or there are no openings to wrap.
+function nibCollarVolume(dims: Record<string, unknown>): number {
+  const nibW = Number(dims.shearNibWidth ?? dims.nibWidth ?? 0) / 1000;
+  const nibH = Number(dims.shearNibHeight ?? dims.nibHeight ?? 0) / 1000;
+  if (nibW <= 0 || nibH <= 0) return 0;
+  let v = 0;
+  for (const o of getOpenings(dims)) {
+    const dia = o.diameter / 1000;
+    v += Math.PI * (dia + nibW) * nibW * nibH;
+  }
+  return v;
 }
 
 function calcConcreteDimensions(dims: Record<string, unknown>, elementType: string) {
@@ -79,14 +96,14 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
       volume += Math.PI * rOuter ** 2 * baseT;
       surfaceArea += Math.PI * rOuter ** 2;
     }
-    // Subtract pipe-penetration openings cut radially through the wall.
-    const openingCount = Number(dims.openingCount ?? 0);
-    const openingDia = Number(dims.openingDiameter ?? 0) / 1000;
+    // Subtract pipe-penetration openings cut radially through the wall, each at
+    // its own diameter.
     const wallT = rOuter - rInner;
-    if (openingCount > 0 && openingDia > 0) {
-      const holeVol = Math.PI * (openingDia / 2) ** 2 * wallT;
-      volume = Math.max(0, volume - openingCount * holeVol);
+    for (const o of getOpenings(dims)) {
+      const dia = o.diameter / 1000;
+      volume = Math.max(0, volume - Math.PI * (dia / 2) ** 2 * wallT);
     }
+    volume += nibCollarVolume(dims);
   } else if (["box_culvert", "rectangular_utility_chamber", "pipe_headwall"].includes(elementType)) {
     const iw = IW || W || 1;
     const ih = IH2 || H || 1;
@@ -98,12 +115,11 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
     const OH = ih + tst + bst;
     volume = (OW * OH - iw * ih) * l;
     surfaceArea = 2 * (OW * l + OH * l + OW * OH);
-    const openingCount = Number(dims.openingCount ?? 0);
-    const openingDia = Number(dims.openingDiameter ?? 0) / 1000;
-    if (openingCount > 0 && openingDia > 0) {
-      const holeVol = Math.PI * (openingDia / 2) ** 2 * wt;
-      volume = Math.max(0, volume - openingCount * holeVol);
+    for (const o of getOpenings(dims)) {
+      const dia = o.diameter / 1000;
+      volume = Math.max(0, volume - Math.PI * (dia / 2) ** 2 * wt);
     }
+    volume += nibCollarVolume(dims);
   } else if (["wall_panel", "sandwich_panel"].includes(elementType)) {
     const w = W || L || 1;
     const h = H || 1;

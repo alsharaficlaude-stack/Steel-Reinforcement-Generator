@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,14 @@ export const geometrySchema = z.object({
     openingCount: z.coerce.number().int("Whole number").min(0, "Cannot be negative").optional(),
     openingDiameter: z.coerce.number().min(0, "Cannot be negative").optional(),
     openingElevation: z.coerce.number().min(0, "Cannot be negative").optional(),
+    openings: z
+      .array(
+        z.object({
+          diameter: z.coerce.number().min(0, "Cannot be negative").optional(),
+          elevation: z.coerce.number().min(0, "Cannot be negative").optional(),
+        }),
+      )
+      .optional(),
     shearNibWidth: z.coerce.number().min(0, "Cannot be negative").optional(),
     shearNibHeight: z.coerce.number().min(0, "Cannot be negative").optional(),
     verticalBarDia: z.coerce.number().min(0).optional(),
@@ -84,11 +92,11 @@ export function fieldLabel(key: string) {
 export function getRelevantFields(type: string): string[] {
   switch (type) {
     case "box_culvert":
-      return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length", "openingCount", "openingDiameter", "openingElevation"];
+      return ["internalWidth", "internalHeight", "wallThickness", "topSlabThickness", "bottomSlabThickness", "length", "openingCount"];
     case "rectangular_utility_chamber":
-      return ["internalWidth", "internalHeight", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter", "openingElevation"];
+      return ["internalWidth", "internalHeight", "wallThickness", "baseThickness", "length", "openingCount"];
     case "pipe_headwall":
-      return ["width", "height", "wallThickness", "baseThickness", "length", "openingCount", "openingDiameter", "openingElevation"];
+      return ["width", "height", "wallThickness", "baseThickness", "length", "openingCount"];
     case "beam":
       return ["width", "height", "length"];
     case "wall_panel":
@@ -96,11 +104,11 @@ export function getRelevantFields(type: string): string[] {
       return ["width", "height", "thickness"];
     case "manhole_ring":
     case "cone_section":
-      return ["internalDiameter", "externalDiameter", "topDiameter", "height", "openingCount", "openingDiameter", "openingElevation"];
+      return ["internalDiameter", "externalDiameter", "topDiameter", "height", "openingCount"];
     case "manhole_base":
     case "catch_pit":
     case "chamber":
-      return ["internalDiameter", "externalDiameter", "height", "baseThickness", "openingCount", "openingDiameter", "openingElevation"];
+      return ["internalDiameter", "externalDiameter", "height", "baseThickness", "openingCount"];
     case "pile":
       return ["externalDiameter", "length"];
     case "tunnel_segment":
@@ -167,6 +175,33 @@ export default function GenericElementForm({
     if (form.formState.isDirty) return;
     form.reset(values);
   }, [values, form]);
+
+  const supportsOpenings = getRelevantFields(elementType).includes("openingCount");
+  const openingFields = useFieldArray({ control: form.control, name: "dimensions.openings" });
+  const openingCount = form.watch("dimensions.openingCount");
+
+  // Keep the per-opening rows in step with the requested opening count. New rows
+  // inherit the previous row's diameter (or the legacy single diameter) so users
+  // only adjust the ones that differ.
+  useEffect(() => {
+    if (!supportsOpenings) return;
+    const target = Math.max(0, Math.min(20, Math.floor(Number(openingCount) || 0)));
+    const current = openingFields.fields.length;
+    if (target === current) return;
+    if (target > current) {
+      const legacyDia = form.getValues("dimensions.openingDiameter");
+      const legacyElev = form.getValues("dimensions.openingElevation");
+      const lastDia =
+        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.diameter`) : legacyDia;
+      const lastElev =
+        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.elevation`) : legacyElev;
+      for (let i = current; i < target; i++) {
+        openingFields.append({ diameter: lastDia ?? undefined, elevation: lastElev ?? undefined });
+      }
+    } else {
+      for (let i = current; i > target; i--) openingFields.remove(i - 1);
+    }
+  }, [openingCount, supportsOpenings, openingFields, form]);
 
   return (
     <Form {...form}>
@@ -257,6 +292,46 @@ export default function GenericElementForm({
             />
           ))}
         </div>
+
+        {supportsOpenings && openingFields.fields.length > 0 && (
+          <>
+            <h3 className="text-sm font-medium pt-4 border-t border-border text-muted-foreground uppercase tracking-wide">
+              Pipe Openings (per opening)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {openingFields.fields.map((row, i) => (
+                <div key={row.id} className="grid grid-cols-2 gap-4 rounded-md border border-border p-3">
+                  <FormField
+                    control={form.control}
+                    name={`dimensions.openings.${i}.diameter`}
+                    render={({ field: f }) => (
+                      <FormItem>
+                        <FormLabel>{`Opening ${i + 1} Ø (mm)`}</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...f} value={f.value ?? ""} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name={`dimensions.openings.${i}.elevation`}
+                    render={({ field: f }) => (
+                      <FormItem>
+                        <FormLabel>Elevation (mm)</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...f} value={f.value ?? ""} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              ))}
+            </div>
+          </>
+        )}
 
         {getReinforcementFields(elementType).length > 0 && (
           <>
