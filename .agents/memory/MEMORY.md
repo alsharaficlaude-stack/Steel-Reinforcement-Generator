@@ -4,5 +4,6 @@
 - [ElementDimensions free-form + reinforcement provenance](element-dimensions-freeform.md) — keep polymorphic dimensions as additionalProperties-only (orval strips listed props); regen only isAuto bars on real dim change.
 - [api-server has no hot reload](api-server-no-hot-reload.md) — server dev workflow builds-then-starts; restart the API workflow after editing api-server source or tests serve stale code.
 - [Circular element engineering](circular-element-engineering.md) — cone_section = frustum shell (taper opt-in via topDiameter, default OD not ID); validateDesign lap/distribution/clash derive from actual bars.
+- [BBS cut-length engine (BS8666)](bbs-cutlength-bs8666.md) — calcBar is the single source; 90°bend=0.5r+d, cutLength rounded to 25mm but weight uses precise length; frontend computes nothing.
 - [3D viewer component toggles](viewer-component-toggles.md) — element-overview.tsx: one independent Vis toggle per reinforcement group; never couple two groups in one gate (LWall base bug); chamber/box-chamber/headwall routing.
 - [Openings & shear-nib modeling](openings-and-shear-nib.md) — per-opening {diameter,elevation} via getOpenings (2 copies in sync); nib = collar around each penetration mirrored across 3D/drawing/steel/volume/validation.

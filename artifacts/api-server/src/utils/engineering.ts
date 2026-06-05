@@ -48,10 +48,66 @@ export function barsAround(meanDiameter: number, spacing: number, minCount = 0):
   return Math.max(minCount, Math.max(2, n));
 }
 
-// BS8666:2020 Table 2 — minimum scheduling radius (centre-line)
+// BS8666:2020 Table 2 — minimum scheduling (former) radius, measured to the bar
+// centre line. Discrete values for the standard preferred sizes; the formula
+// fallback (2d for ≤16mm, 3.5d above) reproduces the table exactly for those
+// sizes and gives a sensible value for any non-standard diameter.
+const SCHEDULING_RADIUS: Record<number, number> = {
+  6: 12, 8: 16, 10: 20, 12: 24, 16: 32, 20: 70, 25: 87, 32: 112, 40: 140,
+};
 export function minScheduleRadius(diameter: number): number {
-  return diameter <= 16 ? 2 * diameter : 3.5 * diameter;
+  return SCHEDULING_RADIUS[diameter] ?? (diameter <= 16 ? 2 * diameter : 3.5 * diameter);
 }
+
+/**
+ * BS8666:2020 bending allowance — the length "lost" at a bend because shape
+ * dimensions (A, B, …) are measured to the outside of the bar at the theoretical
+ * intersection of the legs, while the cut length follows the bar centre line.
+ *
+ * For the standard 90° bend the standard publishes the value used in its Table 3
+ * formulae: 0.5r + d. For any other angle we use the exact centre-line geometry —
+ * the straight tangent length counted twice in the dimensions, minus the true arc
+ * length — so non-orthogonal bends (e.g. 135° link hooks) deduct correctly.
+ */
+export function bendAllowance(
+  angleDeg: number,
+  diameter: number,
+  radius = minScheduleRadius(diameter),
+): number {
+  if (angleDeg <= 0) return 0;
+  if (angleDeg === 90) return 0.5 * radius + diameter; // BS8666 Table 3 value
+  const t = (angleDeg * Math.PI) / 180;
+  const ded = 2 * (radius + diameter) * Math.tan(t / 2) - (radius + diameter / 2) * t;
+  return Math.max(0, ded);
+}
+
+/**
+ * Standard 135° link / stirrup end hook — the straight anchorage projection
+ * beyond the bend. BS8666 minimum is the greater of 10× the bar diameter or
+ * 75 mm (one such hook at each free end of a closed link).
+ */
+export function linkHookLength(diameter: number): number {
+  return Math.max(10 * diameter, 75);
+}
+
+/**
+ * Round a computed cut length to the BS8666 scheduling increment. Schedules are
+ * specified to the nearest 25 mm by default (some specifications permit 5 mm).
+ */
+export function roundCutLength(mm: number, increment = 25): number {
+  if (increment <= 0) return mm;
+  return Math.round(mm / increment) * increment;
+}
+
+// BS8666:2020 shape catalogue — number of 90° bends for the codes whose cut
+// length is (sum of the legs involved − n × bend allowance). Shapes with special
+// geometry (straight, U-bars, closed links, circular, helix, custom) are handled
+// explicitly in calcBar and are intentionally not listed here.
+const BENDS_BY_CODE: Record<string, number> = {
+  "11": 1, "12": 1, "13": 1, "14": 1, "15": 1,
+  "21": 2, "22": 2, "23": 2, "24": 2, "27": 2, "28": 2,
+  "31": 3, "32": 3, "34": 3, "35": 3, "36": 3, "38": 3,
+};
 
 export function calcBar(data: BarCalcInput) {
   const { diameter, quantity, shapeCode } = data;
@@ -62,46 +118,53 @@ export function calcBar(data: BarCalcInput) {
 
   const code = String(shapeCode).padStart(2, "0");
 
-  // BS8666:2020 — each 90° bend shortens the bar by (0.5r + d) when
-  // dimensions are measured to the outside of the bend.
   const r = minScheduleRadius(diameter);
-  const bend = 0.5 * r + diameter;
-  // Standard end anchorage / hook length for closed links (per end).
-  const hook = Math.max(10 * diameter, 70);
+  const bend = bendAllowance(90, diameter, r); // 0.5r + d per 90° bend
+  const sum = A + B + C + D;
 
-  let cutLength = 0;
+  // Precise centre-line cut length per BS8666:2020 Table 3. Each branch applies
+  // the correct per-shape formula; recognised multi-bend codes are driven by the
+  // bend-count map; genuinely unsupported codes fall back to the leg sum rather
+  // than being silently mis-deducted.
+  let cutLength: number;
 
   if (code === "00" || code === "01") {
-    cutLength = A; // straight
-  } else if (["11", "12", "13", "14", "15"].includes(code)) {
-    cutLength = A + B - bend; // single 90° bend
-  } else if (["21", "22", "23"].includes(code)) {
-    cutLength = A + B + C - 2 * bend; // two bends (crank / Z)
+    cutLength = A; // straight bar
   } else if (code === "25" || code === "26") {
-    cutLength = 2 * A + B - 2 * bend; // U-bar: two legs (A) + base (B)
-  } else if (["31", "32", "34", "35", "36", "41"].includes(code)) {
-    cutLength = A + B + C + D - 3 * bend; // three bends
+    cutLength = 2 * A + B - 2 * bend; // U-bar / hairpin: two legs (A) + base (B)
   } else if (code === "33" || code === "51") {
-    // Closed rectangular link / stirrup: perimeter + 2 anchorage hooks − bends
-    cutLength = 2 * (A + B) + 2 * hook - 3 * bend;
+    // Closed rectangular link / stirrup: the four sides give three corner bends
+    // plus two 135° anchorage hooks at the free ends.
+    cutLength = 2 * (A + B) + 2 * linkHookLength(diameter) - 3 * bend;
   } else if (code === "60") {
     // Closed circular ring (A = mean diameter): one full turn + a lap to close.
     cutLength = Math.PI * A + lapLength(diameter);
-  } else if (code === "75" || code === "98" || code === "99") {
-    cutLength = Math.PI * A; // helix / spiral turn (continuous, no per-turn lap)
+  } else if (["67", "75", "76", "77"].includes(code)) {
+    // Helix / spiral — scheduled length of one continuous turn (no per-turn lap).
+    cutLength = Math.PI * A;
+  } else if (code === "98" || code === "99") {
+    // Custom shapes: the developed length is supplied directly (usually as A).
+    cutLength = A > 0 ? A : sum;
+  } else if (code in BENDS_BY_CODE) {
+    const bends = BENDS_BY_CODE[code];
+    const legs = [A, B, C, D].slice(0, bends + 1).reduce((acc, v) => acc + v, 0);
+    cutLength = legs - bends * bend;
   } else {
-    cutLength = A + B + C + D;
+    cutLength = sum; // unrecognised code — leg sum, no bend deduction applied
   }
 
-  // Guard against pathological inputs (e.g. dims missing) producing < 0.
-  if (cutLength <= 0) cutLength = Math.max(A, A + B + C + D, 0);
+  // Guard against pathological inputs (e.g. missing dims) producing ≤ 0.
+  if (!(cutLength > 0)) cutLength = Math.max(A, sum, 0);
 
+  // Schedule the cut length to the BS8666 25 mm increment for fabrication, but
+  // keep the precise centre-line length for length/weight totals.
+  const scheduled = roundCutLength(cutLength);
   const unitWeight = STEEL_UNIT_WEIGHT[diameter] ?? (diameter ** 2 * 0.00617);
   const totalLengthM = (cutLength / 1000) * quantity;
   const totalWeight = totalLengthM * unitWeight;
 
   return {
-    cutLength: Number(cutLength.toFixed(1)),
+    cutLength: scheduled,
     totalLength: Number(totalLengthM.toFixed(3)),
     unitWeight: Number(unitWeight.toFixed(4)),
     totalWeight: Number(totalWeight.toFixed(3)),

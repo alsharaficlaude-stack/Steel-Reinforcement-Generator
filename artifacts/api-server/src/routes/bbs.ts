@@ -25,12 +25,26 @@ function calcBar(bar: typeof reinforcementTable.$inferSelect) {
     dimensionC: C,
     dimensionD: D,
   });
-  // Dimension A is required to compute any shape. When it is present, trust the
-  // BS8666 recompute; otherwise keep any manually-entered stored cut length so a
-  // partially-specified bar's value isn't silently overwritten by the guard path.
-  const stored = bar.cutLength ?? 0;
-  const cutLength = A > 0 ? calc.cutLength : stored > 0 ? stored : calc.cutLength;
 
+  const dims = { dimensionA: A || null, dimensionB: B || null, dimensionC: C || null, dimensionD: D || null };
+
+  // Dimension A is required to compute any shape. When it is present, trust the
+  // BS8666 recompute in full — its cut length is scheduled to the 25mm increment
+  // while length/weight retain the precise centre-line value.
+  if (A > 0) {
+    return {
+      cutLength: calc.cutLength,
+      totalLength: calc.totalLength,
+      unitWeight: calc.unitWeight,
+      totalWeight: calc.totalWeight,
+      ...dims,
+    };
+  }
+
+  // No usable dimensions: keep any manually-entered stored cut length so a
+  // partially-specified bar's value isn't overwritten by the guard path.
+  const stored = bar.cutLength ?? 0;
+  const cutLength = stored > 0 ? stored : calc.cutLength;
   const unitWeight = STEEL_UNIT_WEIGHT[d] ?? (d ** 2 * 0.00617);
   const totalLengthM = (cutLength / 1000) * qty;
   const totalWeight = totalLengthM * unitWeight;
@@ -40,10 +54,7 @@ function calcBar(bar: typeof reinforcementTable.$inferSelect) {
     totalLength: Number(totalLengthM.toFixed(3)),
     unitWeight: Number(unitWeight.toFixed(4)),
     totalWeight: Number(totalWeight.toFixed(3)),
-    dimensionA: A || null,
-    dimensionB: B || null,
-    dimensionC: C || null,
-    dimensionD: D || null,
+    ...dims,
   };
 }
 
