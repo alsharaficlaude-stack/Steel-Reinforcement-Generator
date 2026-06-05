@@ -211,6 +211,8 @@ function n(v: unknown, fallback = 0): number {
 export interface Opening {
   diameter: number;
   elevation: number;
+  nibWidth: number;
+  nibHeight: number;
 }
 
 /**
@@ -220,6 +222,15 @@ export interface Opening {
  * shared openingElevation) so older elements keep generating correctly.
  */
 export function getOpenings(dims: Record<string, unknown>): Opening[] {
+  const fbW = Number(dims.shearNibWidth ?? dims.nibWidth) || 0;
+  const fbH = Number(dims.shearNibHeight ?? dims.nibHeight) || 0;
+  // Honor an explicit per-opening value (including 0 = "no nib here"); only fall
+  // back to the legacy shared nib when the row leaves it unset.
+  const pickNib = (v: unknown, fb: number) => {
+    if (v === undefined || v === null || v === "") return fb;
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(0, n) : fb;
+  };
   const raw = (dims as { openings?: unknown }).openings;
   if (Array.isArray(raw) && raw.length > 0) {
     const list = raw
@@ -228,6 +239,8 @@ export function getOpenings(dims: Record<string, unknown>): Opening[] {
         return {
           diameter: Number(obj.diameter) || 0,
           elevation: Number(obj.elevation) || 0,
+          nibWidth: pickNib(obj.nibWidth, fbW),
+          nibHeight: pickNib(obj.nibHeight, fbH),
         };
       })
       .filter((o) => o.diameter > 0);
@@ -237,7 +250,7 @@ export function getOpenings(dims: Record<string, unknown>): Opening[] {
   const diameter = Number(dims.openingDiameter) || 0;
   const elevation = Number(dims.openingElevation) || 0;
   if (count > 0 && diameter > 0) {
-    return Array.from({ length: count }, () => ({ diameter, elevation }));
+    return Array.from({ length: count }, () => ({ diameter, elevation, nibWidth: fbW, nibHeight: fbH }));
   }
   return [];
 }
@@ -272,44 +285,56 @@ function addLifting(b: Builder, cover: number, maxDimMm: number, heightMm: numbe
 }
 
 /**
- * Shear-nib reinforcement — a concrete collar/haunch around each pipe
- * penetration (not a floating internal ledge). For every opening it adds U-bars
- * and L-bars wrapping the collar, closed stirrups, and a development ring
- * framing the bore. Generated only where openings exist and the nib is sized.
+ * Shear-nib reinforcement — a solid rectangular concrete block/haunch that
+ * locally thickens the wall around each pipe penetration (the pipe passes
+ * through it). Each opening carries its own nib size, so identical openings are
+ * grouped by (diameter, nibWidth, nibHeight); for every group it adds U-bars,
+ * L-bars, closed stirrups and a development ring. Only openings with a sized nib
+ * contribute.
  */
 function addShearNib(
-  b: Builder, cover: number, nibW: number, nibH: number, nibDia: number,
-  openings: Opening[],
+  b: Builder, cover: number, nibDia: number, openings: Opening[],
 ) {
-  if (nibW <= 0 || nibH <= 0) return;
+  // Group identical nib blocks so the schedule stays compact.
+  const groups = new Map<string, { dia: number; nibW: number; nibH: number; count: number }>();
+  for (const o of openings) {
+    if (o.diameter <= 0 || o.nibWidth <= 0 || o.nibHeight <= 0) continue;
+    const key = `${o.diameter}|${o.nibWidth}|${o.nibHeight}`;
+    const g = groups.get(key);
+    if (g) g.count += 1;
+    else groups.set(key, { dia: o.diameter, nibW: o.nibWidth, nibH: o.nibHeight, count: 1 });
+  }
+  if (groups.size === 0) return;
   const spacing = 150;
-  for (const [dia, cnt] of openingsByDiameter(openings)) {
-    // Collar bars are distributed around the bore perimeter (plus the nib
-    // projection), one set per opening of this diameter.
-    const perBar = Math.max(6, barsAround(dia + nibW, spacing, 6));
+  for (const { dia, nibW, nibH, count: cnt } of groups.values()) {
+    // The nib is a solid rectangular block whose face (in the wall plane) is a
+    // square of side `dia + 2·nibH` with the bore through it; it projects `nibW`
+    // out of the wall. Bars are distributed around that block-face perimeter.
+    const face = dia + 2 * nibH;
+    const perBar = Math.max(6, barsAround(face, spacing, 6));
     const count = perBar * cnt;
     b.add({
       barType: "main", diameter: nibDia, quantity: count, shapeCode: "25",
       zone: "SHEAR NIB U-BARS", spacing,
       dimensionA: Math.round(nibH - cover), dimensionB: Math.round(nibW),
-      notes: `Collar U-bars around Ø${dia} penetration`,
+      notes: `Block U-bars around Ø${dia} penetration`,
     });
     b.add({
       barType: "main", diameter: nibDia, quantity: count, shapeCode: "11",
       zone: "SHEAR NIB L-BARS", spacing,
       dimensionA: Math.round(nibW + anchorageLength(nibDia)), dimensionB: Math.round(nibH),
-      notes: "Collar L-bars anchored into wall",
+      notes: "Block L-bars anchored into wall",
     });
     b.add({
       barType: "stirrup", diameter: nibDia, quantity: count, shapeCode: "51",
       zone: "SHEAR NIB STIRRUPS", spacing,
       dimensionA: Math.max(40, Math.round(nibW - 2 * cover)),
       dimensionB: Math.max(40, Math.round(nibH - 2 * cover)),
-      notes: "Closed collar stirrups (with hooks)",
+      notes: "Closed block stirrups (with hooks)",
     });
     b.add({
       barType: "circular", diameter: nibDia, quantity: 2 * cnt, shapeCode: "60",
-      zone: "SHEAR NIB RING", dimensionA: Math.round(dia + nibW),
+      zone: "SHEAR NIB RING", dimensionA: Math.round(face),
       notes: "Development ring framing penetration",
     });
   }
@@ -436,11 +461,9 @@ function suggestCircularChamber(
     });
   }
 
-  // ── Openings (pipe penetrations) + shear-nib collars ───────────────────────
+  // ── Openings (pipe penetrations) + shear-nib blocks ────────────────────────
   const openings = getOpenings(dims);
-  const nibW = n(dims.shearNibWidth, 0);
-  const nibH = n(dims.shearNibHeight, 0);
-  addShearNib(b, cover, nibW, nibH, nibDia, openings);
+  addShearNib(b, cover, nibDia, openings);
   addOpenings(b, openings, vertDia, {
     vertical: [innerVert, outerVert], ring: [innerRing, outerRing],
     vertSpacing, ringSpacing,
@@ -493,11 +516,9 @@ function suggestBoxChamber(
   // ── Wall/corner ties ───────────────────────────────────────────────────────
   b.add({ barType: "link", diameter: distDia, quantity: Math.max(2, Math.ceil(IW / 300)), shapeCode: "51", zone: "CORNER TIE", dimensionA: Math.max(40, Math.round(WT - 2 * cover)), dimensionB: Math.max(40, Math.round(WT - 2 * cover)), notes: "Corner ties" });
 
-  // ── Openings + shear-nib collars ──────────────────────────────────────────
+  // ── Openings + shear-nib blocks ───────────────────────────────────────────
   const openings = getOpenings(dims);
-  const nibW = n(dims.shearNibWidth, 0);
-  const nibH = n(dims.shearNibHeight, 0);
-  addShearNib(b, cover, nibW, nibH, n(dims.nibBarDia, 12), openings);
+  addShearNib(b, cover, n(dims.nibBarDia, 12), openings);
   addOpenings(b, openings, mainDia, {
     vertical: [innerWallV, outerWallV], ring: [], vertSpacing: sp, ringSpacing: sp,
   });
@@ -849,15 +870,14 @@ export function validateDesign(
 
   // ── Openings + shear nib ─────────────────────────────────────────────────
   const openings = getOpenings(dims);
-  const nibW = n(dims.shearNibWidth, 0);
-  const nibH = n(dims.shearNibHeight, 0);
-  if (nibW > 0 && nibH > 0) {
-    // A shear nib is a collar around a penetration — meaningless without openings.
-    if (openings.length === 0) {
-      warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but there are no openings for the nib collar to wrap — add at least one opening or clear the nib size." });
-    } else if (!hasZone("NIB")) {
-      warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but no nib reinforcement was generated." });
-    }
+  const legacyNibW = n(dims.shearNibWidth, 0);
+  const legacyNibH = n(dims.shearNibHeight, 0);
+  const anyNib = openings.some((o) => o.nibWidth > 0 && o.nibHeight > 0);
+  if (legacyNibW > 0 && legacyNibH > 0 && openings.length === 0) {
+    // A shear nib is a block around a penetration — meaningless without openings.
+    warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but there are no openings for the nib block to wrap — add at least one opening or clear the nib size." });
+  } else if (anyNib && !hasZone("NIB")) {
+    warnings.push({ severity: "error", category: "nib", message: "Shear nib dimensions are set but no nib reinforcement was generated." });
   }
   if (openings.length > 0) {
     if (!hasZone("OPENING")) {

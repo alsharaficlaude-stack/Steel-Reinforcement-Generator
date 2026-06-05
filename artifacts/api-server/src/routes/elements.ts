@@ -33,19 +33,22 @@ function stableStringify(value: unknown): string {
   return JSON.stringify(value);
 }
 
-// Concrete volume of the shear-nib collars (haunches) that wrap each pipe
-// penetration. Each collar is modelled as a rectangular-section torus of radial
-// thickness nibW and axial length nibH at major radius (openingRadius + nibW/2),
-// giving a per-collar volume of π·(openingDia + nibW)·nibW·nibH. Returns 0 when
-// no nib is specified or there are no openings to wrap.
+// Extra concrete volume of the shear-nib blocks (haunches) that locally thicken
+// the wall around each pipe penetration. Each block is a solid rectangle of face
+// (dia + 2·nibHeight) square that projects nibWidth out past the wall face; the
+// pipe passes straight through it. The added concrete per opening is therefore
+// the projecting block minus the pipe bore through it:
+//   [(dia + 2·nibHeight)² − π·(dia/2)²] · nibWidth.
+// Returns 0 when no opening carries a sized nib.
 function nibCollarVolume(dims: Record<string, unknown>): number {
-  const nibW = Number(dims.shearNibWidth ?? dims.nibWidth ?? 0) / 1000;
-  const nibH = Number(dims.shearNibHeight ?? dims.nibHeight ?? 0) / 1000;
-  if (nibW <= 0 || nibH <= 0) return 0;
   let v = 0;
   for (const o of getOpenings(dims)) {
+    const nibW = o.nibWidth / 1000;
+    const nibH = o.nibHeight / 1000;
     const dia = o.diameter / 1000;
-    v += Math.PI * (dia + nibW) * nibW * nibH;
+    if (nibW <= 0 || nibH <= 0 || dia <= 0) continue;
+    const face = dia + 2 * nibH;
+    v += (face * face - Math.PI * (dia / 2) ** 2) * nibW;
   }
   return v;
 }

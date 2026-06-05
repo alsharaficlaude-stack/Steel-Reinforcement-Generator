@@ -86,32 +86,77 @@ function extractShapeParams(el: ElementWithProject): PlacedElement["shape"] | un
 
 function extractDims(el: ElementWithProject): { length: number; width: number; height: number; weightTonnes: number } {
   const d = (el.dimensions as Record<string, number | undefined>) ?? {};
-  const mm = (v?: number, fb = 500) => (v ?? fb) / 1000;
   const wt = (el.totalWeight ?? 0) / 1000;
+  // Forms persist canonical long keys (length, width, height, externalDiameter,
+  // internalWidth, wallThickness, …); older records may still hold short keys.
+  // Prefer the long key, fall back to legacy short keys.
+  const pick = (...keys: string[]): number | undefined => {
+    for (const k of keys) {
+      const v = d[k];
+      if (v != null) {
+        const n = Number(v);
+        if (Number.isFinite(n) && n > 0) return n;
+      }
+    }
+    return undefined;
+  };
+  const mm = (v: number | undefined, fb: number) => (v ?? fb) / 1000;
   switch (el.elementType) {
-    case "beam":       return { length: mm(d.L, 6000), width: mm(d.B, 400), height: mm(d.D, 600), weightTonnes: wt };
-    case "column":     return { length: mm(d.L ?? d.H, 5000), width: mm(d.B, 400), height: mm(d.D ?? d.B, 400), weightTonnes: wt };
+    case "beam":
+      return { length: mm(pick("length", "L"), 6000), width: mm(pick("width", "B"), 400), height: mm(pick("height", "depth", "D"), 600), weightTonnes: wt };
+    case "column":
+      return { length: mm(pick("length", "height", "L", "H"), 5000), width: mm(pick("width", "B"), 400), height: mm(pick("depth", "thickness", "D", "B"), 400), weightTonnes: wt };
     case "slab":
     case "hollow_core_slab":
-    case "double_tee": return { length: mm(d.L, 5000), width: mm(d.W, 2400), height: mm(d.D, 300), weightTonnes: wt };
+      return { length: mm(pick("length", "L"), 5000), width: mm(pick("width", "W"), 2400), height: mm(pick("thickness", "height", "D"), 300), weightTonnes: wt };
+    case "double_tee":
+      return { length: mm(pick("length", "L"), 5000), width: mm(pick("width", "W"), 2400), height: mm(pick("height", "depth", "thickness", "D"), 600), weightTonnes: wt };
     case "wall_panel":
-    case "sandwich_panel": return { length: mm(d.L, 4000), width: mm(d.t ?? d.T ?? d.t1, 200), height: mm(d.H, 3000), weightTonnes: wt };
-    case "staircase":  return { length: mm(d.L, 4000), width: mm(d.W, 1200), height: mm(d.H, 1800), weightTonnes: wt };
-    case "pile":       return { length: mm(d.L, 8000), width: mm(d.D, 400), height: mm(d.D, 400), weightTonnes: wt };
+    case "sandwich_panel":
+      return { length: mm(pick("width", "length", "L"), 4000), width: mm(pick("thickness", "t", "T", "t1"), 200), height: mm(pick("height", "H"), 3000), weightTonnes: wt };
+    case "staircase":
+      return { length: mm(pick("length", "L"), 4000), width: mm(pick("width", "W"), 1200), height: mm(pick("height", "thickness", "H"), 1800), weightTonnes: wt };
+    case "pile":
+      return { length: mm(pick("length", "L"), 8000), width: mm(pick("externalDiameter", "outerDiameter", "D"), 400), height: mm(pick("externalDiameter", "outerDiameter", "D"), 400), weightTonnes: wt };
     case "pipe":
-    case "jacking_pipe": return {
-      length: mm(d.length ?? d.effectiveLength ?? d.L, 2500),
-      width: mm(d.outerDiameter ?? d.od ?? d.OD ?? d.D, 600),
-      height: mm(d.outerDiameter ?? d.od ?? d.OD ?? d.D, 600),
-      weightTonnes: wt,
-    };
-    case "box_culvert": return { length: mm(d.L, 1000), width: mm(d.Bw ?? d.W, 1200), height: mm(d.Bh ?? d.H, 900), weightTonnes: wt };
+    case "jacking_pipe": {
+      const od = pick("externalDiameter", "outerDiameter", "od", "OD", "D");
+      return { length: mm(pick("length", "effectiveLength", "L"), 2500), width: mm(od, 600), height: mm(od, 600), weightTonnes: wt };
+    }
+    case "box_culvert":
+    case "rectangular_utility_chamber": {
+      const wallT = pick("wallThickness") ?? 0;
+      const iw = pick("internalWidth", "W");
+      const ih = pick("internalHeight", "H");
+      const ow = iw != null ? iw + 2 * wallT : undefined;
+      const top = pick("topSlabThickness") ?? 0;
+      const bot = pick("bottomSlabThickness", "baseThickness") ?? 0;
+      const oh = ih != null ? ih + top + bot : undefined;
+      return { length: mm(pick("length", "L"), 1000), width: mm(ow, 1200), height: mm(oh, 900), weightTonnes: wt };
+    }
     case "manhole_ring":
-    case "manhole_base": return { length: mm(d.D ?? d.outerDiameter, 1200), width: mm(d.D ?? d.outerDiameter, 1200), height: mm(d.H, 500), weightTonnes: wt };
-    case "u_drain":    return { length: mm(d.L, 1000), width: mm(d.W ?? d.B, 600), height: mm(d.H, 500), weightTonnes: wt };
-    case "l_wall":     return { length: mm(d.L, 1500), width: mm(d.B, 500), height: mm(d.H, 1200), weightTonnes: wt };
-    case "tunnel_segment": return { length: mm(d.W ?? d.arcLength, 1500), width: mm(d.B ?? d.H, 1200), height: mm(d.t ?? d.D, 300), weightTonnes: wt };
-    default:           return { length: mm(d.L ?? d.length, 4000), width: mm(d.W ?? d.B, 600), height: mm(d.H ?? d.D, 600), weightTonnes: wt };
+    case "cone_section": {
+      const od = pick("externalDiameter", "outerDiameter", "D");
+      return { length: mm(od, 1200), width: mm(od, 1200), height: mm(pick("height", "H"), 500), weightTonnes: wt };
+    }
+    case "manhole_base":
+    case "catch_pit":
+    case "chamber": {
+      const od = pick("externalDiameter", "outerDiameter", "D");
+      const base = pick("baseThickness") ?? 0;
+      const h = pick("height", "H");
+      return { length: mm(od, 1200), width: mm(od, 1200), height: mm(h != null ? h + base : undefined, 500), weightTonnes: wt };
+    }
+    case "pipe_headwall":
+      return { length: mm(pick("length", "width", "L", "W"), 1500), width: mm(pick("wallThickness", "thickness"), 250), height: mm(pick("height", "H"), 1500), weightTonnes: wt };
+    case "u_drain":
+      return { length: mm(pick("length", "L"), 1000), width: mm(pick("internalWidth", "width", "W", "B"), 600), height: mm(pick("internalHeight", "height", "H"), 500), weightTonnes: wt };
+    case "l_wall":
+      return { length: mm(pick("length", "L"), 1500), width: mm(pick("width", "B"), 500), height: mm(pick("height", "H"), 1200), weightTonnes: wt };
+    case "tunnel_segment":
+      return { length: mm(pick("width", "W", "arcLength"), 1500), width: mm(pick("height", "B", "H"), 1200), height: mm(pick("thickness", "t", "D"), 300), weightTonnes: wt };
+    default:
+      return { length: mm(pick("length", "L"), 4000), width: mm(pick("width", "B", "W"), 600), height: mm(pick("height", "D", "H"), 600), weightTonnes: wt };
   }
 }
 

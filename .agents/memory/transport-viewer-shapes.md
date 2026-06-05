@@ -1,19 +1,18 @@
 ---
 name: Transport viewer shapes & dimension keys
-description: How the transport 3D silhouettes are sized/shaped, and the extractDims key mismatch gotcha
+description: How the transport 3D silhouettes are sized/shaped, and the long-vs-short dimension-key convention
 ---
 
 # Transport viewer geometry
-
-The trailer 3D viewer renders a type-aware silhouette per element. There are two independent inputs:
-
-1. **Bounding box (load math)** — `extractDims(el)` in `pages/transport/viewer.tsx` returns `{length,width,height,weightTonnes}`. This drives placement, rotation, stacking, collision, CG and axle checks. Treat it as the load model; do not couple visual-only refinements to it.
-2. **Shape params (visual only)** — `extractShapeParams(el)` returns an optional `shape` object stored on the placement and consumed by `buildGeometry(...sp)` in `components/transport/trailer-viewer-3d.tsx`. Carries real proportions: `taperRatio` (cone_section top/base), `wallThickness` (u_drain), `flangeThickness` (double_tee). Each branch clamps the value and falls back to the old fixed-percentage approximation when absent. PlacedElement.shape is also in `openapi.yaml` + server `transport.ts` type.
+The trailer 3D viewer renders a type-aware silhouette per element from two independent inputs:
+1. **Bounding box (load math)** — `extractDims(el)` in `pages/transport/viewer.tsx` → `{length,width,height,weightTonnes}`. Drives placement, rotation, stacking, collision, CG and axle checks. Treat it as the load model; do not couple visual-only refinements to it.
+2. **Shape params (visual only)** — `extractShapeParams(el)` → optional `shape` object consumed by `buildGeometry(...)` in `components/transport/trailer-viewer-3d.tsx`. Carries real proportions (taper/wall/flange) and clamps with a fixed-percentage fallback. `PlacedElement.shape` is also in `openapi.yaml` + server `transport.ts`.
 
 **Why:** keeps the truck view readable/accurate without changing the load calculations.
 
-## Gotcha: extractDims reads stale short keys
+# Dimension keys: forms persist LONG keys; read long-first
+Element forms (`generic-element-form.tsx` `getRelevantFields`) persist canonical LONG keys (`length`, `width`, `height`, `thickness`, `externalDiameter`, `internalWidth`, `internalHeight`, `wallThickness`, `baseThickness`, `topSlabThickness`, …). Older records may still hold short keys (`L`,`B`,`D`,`W`,`H`,`t`). Any code reading element dimensions must prefer the long key and fall back to short. `extractDims` and `extractShapeParams` both do this via a `pick(...keys)` helper.
 
-`extractDims` switch reads short dimension keys (`d.L`, `d.B`, `d.D`, `d.W`, `d.H`, `d.t`) for many types, but the element forms (`components/elements/generic-element-form.tsx`, see `getRelevantFields`) actually persist **long** keys (`length`, `width`, `height`, `thickness`, `externalDiameter`, `internalWidth`, `wallThickness`, …). So cone_section, u_drain, l_wall, box_culvert and the chamber family fall back to default bounding-box sizes in the viewer — their on-trailer size and CG/axle math use placeholders, not real dimensions.
+For chamber/box families, the silhouette wants OUTER dims computed from internals: box/rect chamber `outerWidth = internalWidth + 2*wallThickness`, `outerHeight = internalHeight + topSlab + bottom/baseThickness`; circular chambers (`manhole_ring/base`, `cone_section`, `catch_pit`, `chamber`) `length=width=externalDiameter`, `height = height(+baseThickness for base types)`.
 
-**How to apply:** when reading element dimensions anywhere new, get the authoritative key per type from `getRelevantFields` in `generic-element-form.tsx`, not from `extractDims`. `extractShapeParams` already uses the correct long keys.
+**How to apply:** when reading element dimensions anywhere new, get the authoritative key per type from `getRelevantFields`, not from guessed short keys; compute outer dims for hollow chamber/box types rather than reading a single stored outer dim.

@@ -321,25 +321,17 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
   const radialQty = qtyOfZone(bars, "BASE RADIAL", 12, 24);
   const baseCircQty = qtyOfZone(bars, "BASE CIRCUMFERENTIAL", 4, 8);
 
-  const nibW = num(dims, "shearNibWidth", 0) * sc;
-  const nibH = num(dims, "shearNibHeight", 0) * sc;
-
   const openLen = wallT * 1.8;
   const hasOpeningSteel = bars.some(b => (b.zone ?? "").startsWith("OPENING"));
-  // Per-opening voids placed around the chamber, each at its own diameter and
-  // elevation (falls back to the legacy single-diameter model).
+  // Per-opening voids placed around the chamber, each at its own diameter,
+  // elevation and shear-nib size (falls back to the legacy single-diameter model).
   const openings = getOpenings(dims).slice(0, 8).map((o, i, arr) => {
     const ang = (i / Math.max(arr.length, 1)) * Math.PI * 2 + Math.PI / 6;
     const r = (o.diameter * sc) / 2;
     const elev = o.elevation * sc;
     const y = elev > 0 ? Math.min(-H / 2 + elev, H / 2 - r) : 0;
-    return { ang, r, y };
+    return { ang, r, y, nibW: o.nibWidth * sc, nibH: o.nibHeight * sc };
   });
-
-  // Shear nib = concrete collar/haunch around each pipe penetration, rendered
-  // only where openings exist (never a floating internal ledge).
-  const hasNib = nibW > 0 && nibH > 0 && openings.length > 0;
-  const nibCollarR = Math.max(innerR - nibH * 0.4, innerR * 0.5);
 
   const hasLifting = bars.some(b => (b.zone ?? "").startsWith("LIFTING"));
   const liftQty = Math.min(qtyOfZone(bars, "LIFTING ANCHOR", 2, 4) || 2, 4);
@@ -384,9 +376,12 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
                 <cylinderGeometry args={[o.r, o.r, openLen, 24]} />
                 <meshStandardMaterial color="#0d1b2a" />
               </mesh>
-              {hasNib && o.r > 0 && (
-                <mesh position={[nibCollarR * Math.cos(o.ang), o.y, nibCollarR * Math.sin(o.ang)]} rotation={[0, Math.PI / 2 - o.ang, 0]}>
-                  <torusGeometry args={[o.r + nibW * 0.5, Math.max(nibW, nibH) * 0.5, 10, 28]} />
+              {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
+                <mesh
+                  position={[(innerR + (wallT + o.nibW) / 2) * Math.cos(o.ang), o.y, (innerR + (wallT + o.nibW) / 2) * Math.sin(o.ang)]}
+                  rotation={[0, Math.PI / 2 - o.ang, 0]}
+                >
+                  <boxGeometry args={[o.r * 2 + 2 * o.nibH, o.r * 2 + 2 * o.nibH, wallT + o.nibW]} />
                   <meshStandardMaterial color={concreteColor} transparent opacity={0.6} side={THREE.DoubleSide} roughness={0.7} />
                 </mesh>
               )}
@@ -446,13 +441,19 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
         </group>
       )}
 
-      {/* ---------- Shear-nib steel (collar ring around each penetration) ---------- */}
-      {vis.nib && hasNib && openings.map((o, i) => (
-        <mesh key={`nib${i}`} position={[nibCollarR * Math.cos(o.ang), o.y, nibCollarR * Math.sin(o.ang)]} rotation={[0, Math.PI / 2 - o.ang, 0]}>
-          <torusGeometry args={[o.r + nibW * 0.5, barSz, 8, 32]} />
-          <meshStandardMaterial color={nibBarColor} />
-        </mesh>
-      ))}
+      {/* ---------- Shear-nib steel (block cage around each penetration) ---------- */}
+      {vis.nib && openings.map((o, i) =>
+        o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
+          <mesh
+            key={`nib${i}`}
+            position={[(innerR + (wallT + o.nibW) / 2) * Math.cos(o.ang), o.y, (innerR + (wallT + o.nibW) / 2) * Math.sin(o.ang)]}
+            rotation={[0, Math.PI / 2 - o.ang, 0]}
+          >
+            <boxGeometry args={[(o.r * 2 + 2 * o.nibH) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9, (wallT + o.nibW) * 0.9]} />
+            <meshStandardMaterial color={nibBarColor} wireframe />
+          </mesh>
+        ) : null,
+      )}
 
       {/* ---------- Opening trimmer steel ---------- */}
       {vis.openings && hasOpeningSteel && openings.map((o, i) => (
@@ -706,12 +707,11 @@ function BoxChamberModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar
   const vertQty = Math.min(qtyOfZone(bars, "WALL VERTICAL", 8, 14), 14);
   const horizN  = Math.min(qtyOfZone(bars, "WALL INNER HORIZONTAL", 4, 8) || qtyOfZone(bars, "WALL OUTER HORIZONTAL", 4, 8), 8);
 
-  const nibW = num(dims, "shearNibWidth", 0) * sc;
-
   const hasLifting = bars.some(b => (b.zone ?? "").startsWith("LIFTING"));
 
-  // Openings (penetrations through the side walls), each with its own diameter
-  // and elevation. Shear nib = concrete collar around each penetration.
+  // Openings (penetrations through the side walls), each with its own diameter,
+  // elevation and shear-nib size. Shear nib = a solid rectangular concrete block
+  // that locally thickens the wall around each penetration.
   const hasOpeningSteel = bars.some(b => (b.zone ?? "").startsWith("OPENING"));
   const openings = getOpenings(dims).slice(0, 4).map((o, i, arr) => {
     const side = i % 2 === 0 ? 1 : -1;
@@ -722,10 +722,8 @@ function BoxChamberModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar
     const r = (o.diameter * sc) / 2;
     const elev = o.elevation * sc;
     const y = elev > 0 ? Math.min(-OH / 2 + elev, OH / 2 - r) : BT / 2;
-    return { x: side * (IW / 2 + WT / 2), z: zOff, r, y, side };
+    return { x: side * (IW / 2 + WT / 2), z: zOff, r, y, side, nibW: o.nibWidth * sc, nibH: o.nibHeight * sc };
   });
-  const hasNib = num(dims, "shearNibWidth", 0) > 0 && num(dims, "shearNibHeight", 0) > 0 && openings.length > 0;
-  const nibH = (num(dims, "shearNibHeight", 0) * sc) || OH * 0.06;
 
   // Wall centre-lines (4 walls of the box)
   const walls: { pos: [number, number, number]; horiz: "x" | "z"; len: number }[] = [
@@ -754,9 +752,9 @@ function BoxChamberModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar
                 <cylinderGeometry args={[o.r, o.r, WT * 2.2, 24]} />
                 <meshStandardMaterial color="#0d1b2a" />
               </mesh>
-              {hasNib && o.r > 0 && (
-                <mesh position={[o.side * (IW / 2 - nibH * 0.4), o.y, o.z]} rotation={[0, Math.PI / 2, 0]}>
-                  <torusGeometry args={[o.r + nibW * 0.5, Math.max(nibW, nibH) * 0.5, 10, 28]} />
+              {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
+                <mesh position={[o.side * (IW / 2 + (WT + o.nibW) / 2), o.y, o.z]}>
+                  <boxGeometry args={[WT + o.nibW, o.r * 2 + 2 * o.nibH, o.r * 2 + 2 * o.nibH]} />
                   <meshStandardMaterial color={concreteColor} transparent opacity={0.6} roughness={0.7} />
                 </mesh>
               )}
@@ -802,13 +800,15 @@ function BoxChamberModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar
         );
       })}
 
-      {/* nib steel — collar ring around each penetration */}
-      {vis.nib && hasNib && openings.map((o, i) => (
-        <mesh key={`nib${i}`} position={[o.side * (IW / 2 - nibH * 0.4), o.y, o.z]} rotation={[0, Math.PI / 2, 0]}>
-          <torusGeometry args={[o.r + nibW * 0.5, barSz, 8, 28]} />
-          <meshStandardMaterial color={nibBarColor} />
-        </mesh>
-      ))}
+      {/* nib steel — block cage around each penetration */}
+      {vis.nib && openings.map((o, i) =>
+        o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
+          <mesh key={`nib${i}`} position={[o.side * (IW / 2 + (WT + o.nibW) / 2), o.y, o.z]}>
+            <boxGeometry args={[(WT + o.nibW) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9]} />
+            <meshStandardMaterial color={nibBarColor} wireframe />
+          </mesh>
+        ) : null,
+      )}
 
       {/* lifting steel — corner anchors at the top */}
       {vis.lifting && hasLifting && ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as [number, number][]).map(([sx, sz], i) => (
@@ -835,23 +835,21 @@ function HeadwallModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar[]
   const H = num(dims, "height", 1500) * sc;
   const T = (num(dims, "wallThickness", 250) * sc) || (num(dims, "thickness", 250) * sc);
   const c = cover * sc + barSz;
-  const nibW = num(dims, "shearNibWidth", 0) * sc;
-  const nibH = num(dims, "shearNibHeight", 0) * sc;
-  // Penetrations spread horizontally across the headwall; each at its own size.
+  // Penetrations spread horizontally across the headwall; each at its own size
+  // and shear-nib block.
   const rawOpenings = getOpenings(dims).slice(0, 4);
   const fallbackR = ((num(dims, "internalDiameter", 0)) * sc) / 2;
   const openings = (rawOpenings.length > 0
-    ? rawOpenings.map((o) => ({ r: (o.diameter * sc) / 2, elev: o.elevation * sc }))
+    ? rawOpenings.map((o) => ({ r: (o.diameter * sc) / 2, elev: o.elevation * sc, nibW: o.nibWidth * sc, nibH: o.nibHeight * sc }))
     : fallbackR > 0
-      ? [{ r: fallbackR, elev: 0 }]
+      ? [{ r: fallbackR, elev: 0, nibW: 0, nibH: 0 }]
       : []
   ).map((o, i, arr) => {
     const slots = arr.length;
     const x = slots <= 1 ? 0 : -W / 2 + (W / (slots + 1)) * (i + 1);
     const y = o.elev > 0 ? Math.min(-H / 2 + o.elev, H / 2 - o.r) : 0;
-    return { x, y, r: o.r };
+    return { x, y, r: o.r, nibW: o.nibW, nibH: o.nibH };
   });
-  const hasNib = nibW > 0 && nibH > 0 && openings.length > 0;
 
   const hQty = Math.min(qtyOfZone(bars, "WALL OUTER HORIZONTAL", 8, 12) || 8, 12);
   const vQty = Math.min(qtyOfZone(bars, "WALL VERTICAL", 8, 12) || 8, 12);
@@ -871,9 +869,9 @@ function HeadwallModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar[]
                 <cylinderGeometry args={[o.r, o.r, T * 1.4, 24]} />
                 <meshStandardMaterial color="#0d1b2a" />
               </mesh>
-              {hasNib && o.r > 0 && (
-                <mesh position={[o.x, o.y, T * 0.5]}>
-                  <torusGeometry args={[o.r + nibW * 0.5, Math.max(nibW, nibH) * 0.5, 10, 28]} />
+              {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
+                <mesh position={[o.x, o.y, o.nibW / 2]}>
+                  <boxGeometry args={[o.r * 2 + 2 * o.nibH, o.r * 2 + 2 * o.nibH, T + o.nibW]} />
                   <meshStandardMaterial color={concreteColor} transparent opacity={0.6} roughness={0.7} />
                 </mesh>
               )}
@@ -902,13 +900,15 @@ function HeadwallModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar[]
           <meshStandardMaterial color={openingBarColor} />
         </mesh>
       ))}
-      {/* nib steel — collar ring around each penetration */}
-      {vis.nib && hasNib && openings.map((o, i) => (
-        <mesh key={`nib${i}`} position={[o.x, o.y, T * 0.5]}>
-          <torusGeometry args={[o.r + nibW * 0.5, barSz, 8, 28]} />
-          <meshStandardMaterial color={nibBarColor} />
-        </mesh>
-      ))}
+      {/* nib steel — block cage around each penetration */}
+      {vis.nib && openings.map((o, i) =>
+        o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
+          <mesh key={`nib${i}`} position={[o.x, o.y, o.nibW / 2]}>
+            <boxGeometry args={[(o.r * 2 + 2 * o.nibH) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9, (T + o.nibW) * 0.9]} />
+            <meshStandardMaterial color={nibBarColor} wireframe />
+          </mesh>
+        ) : null,
+      )}
     </group>
   );
 }

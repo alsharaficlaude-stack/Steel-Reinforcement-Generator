@@ -34,6 +34,8 @@ export const geometrySchema = z.object({
         z.object({
           diameter: z.coerce.number().min(0, "Cannot be negative").optional(),
           elevation: z.coerce.number().min(0, "Cannot be negative").optional(),
+          nibWidth: z.coerce.number().min(0, "Cannot be negative").optional(),
+          nibHeight: z.coerce.number().min(0, "Cannot be negative").optional(),
         }),
       )
       .optional(),
@@ -131,16 +133,18 @@ export function getRelevantFields(type: string): string[] {
 const CIRCULAR_CHAMBERS = ["manhole_ring", "manhole_base", "cone_section", "catch_pit", "chamber"];
 const BASE_CHAMBERS = ["manhole_base", "catch_pit", "chamber"];
 const BOX_CHAMBERS = ["box_culvert", "rectangular_utility_chamber", "pipe_headwall"];
+/** Element types where each pipe opening can carry its own shear-nib block. */
+const NIB_TYPES = [...BASE_CHAMBERS, ...BOX_CHAMBERS];
 
 /** Optional reinforcement-rule overrides shown for chamber-type elements. Blank = auto per BS8666. */
 export function getReinforcementFields(type: string): string[] {
   if (CIRCULAR_CHAMBERS.includes(type)) {
     const fields = ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing"];
-    if (BASE_CHAMBERS.includes(type)) fields.push("baseTopMeshDia", "baseBottomMeshDia", "shearNibWidth", "shearNibHeight", "nibBarDia");
+    if (BASE_CHAMBERS.includes(type)) fields.push("baseTopMeshDia", "baseBottomMeshDia", "nibBarDia");
     return fields;
   }
   if (BOX_CHAMBERS.includes(type)) {
-    return ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing", "baseTopMeshDia", "baseBottomMeshDia", "shearNibWidth", "shearNibHeight", "nibBarDia"];
+    return ["verticalBarDia", "verticalBarSpacing", "ringBarDia", "ringSpacing", "baseTopMeshDia", "baseBottomMeshDia", "nibBarDia"];
   }
   return [];
 }
@@ -177,6 +181,7 @@ export default function GenericElementForm({
   }, [values, form]);
 
   const supportsOpenings = getRelevantFields(elementType).includes("openingCount");
+  const supportsNib = NIB_TYPES.includes(elementType);
   const openingFields = useFieldArray({ control: form.control, name: "dimensions.openings" });
   const openingCount = form.watch("dimensions.openingCount");
 
@@ -191,12 +196,23 @@ export default function GenericElementForm({
     if (target > current) {
       const legacyDia = form.getValues("dimensions.openingDiameter");
       const legacyElev = form.getValues("dimensions.openingElevation");
+      const legacyNibW = form.getValues("dimensions.shearNibWidth");
+      const legacyNibH = form.getValues("dimensions.shearNibHeight");
       const lastDia =
         current > 0 ? form.getValues(`dimensions.openings.${current - 1}.diameter`) : legacyDia;
       const lastElev =
         current > 0 ? form.getValues(`dimensions.openings.${current - 1}.elevation`) : legacyElev;
+      const lastNibW =
+        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibWidth`) : legacyNibW;
+      const lastNibH =
+        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibHeight`) : legacyNibH;
       for (let i = current; i < target; i++) {
-        openingFields.append({ diameter: lastDia ?? undefined, elevation: lastElev ?? undefined });
+        openingFields.append({
+          diameter: lastDia ?? undefined,
+          elevation: lastElev ?? undefined,
+          nibWidth: lastNibW ?? undefined,
+          nibHeight: lastNibH ?? undefined,
+        });
       }
     } else {
       for (let i = current; i > target; i--) openingFields.remove(i - 1);
@@ -327,6 +343,36 @@ export default function GenericElementForm({
                       </FormItem>
                     )}
                   />
+                  {supportsNib && (
+                    <>
+                      <FormField
+                        control={form.control}
+                        name={`dimensions.openings.${i}.nibWidth`}
+                        render={({ field: f }) => (
+                          <FormItem>
+                            <FormLabel>Shear Nib Width (mm)</FormLabel>
+                            <FormControl>
+                              <Input type="number" {...f} value={f.value ?? ""} placeholder="0 = none" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name={`dimensions.openings.${i}.nibHeight`}
+                        render={({ field: f }) => (
+                          <FormItem>
+                            <FormLabel>Shear Nib Height (mm)</FormLabel>
+                            <FormControl>
+                              <Input type="number" {...f} value={f.value ?? ""} placeholder="0 = none" />
+                            </FormControl>
+                            <FormMessage />
+                          </FormItem>
+                        )}
+                      />
+                    </>
+                  )}
                 </div>
               ))}
             </div>
