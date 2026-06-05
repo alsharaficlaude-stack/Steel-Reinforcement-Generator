@@ -8,7 +8,7 @@ import type {
   Settings,
 } from "@workspace/api-client-react";
 import { computeDrawingModel } from "./geometry";
-import { buildDrawingSvg } from "./svg";
+import { buildDrawingSvg, PAPER_MM_PER_SVG_UNIT } from "./svg";
 import { downloadBlob, safeFileName } from "./download";
 
 const SVG_W = 1190;
@@ -24,23 +24,24 @@ export async function exportProductionPdf(
   bars: ReinforcementBar[],
   bbs: BBSResult | undefined,
   settings?: Settings,
+  scale?: number,
 ): Promise<void> {
   const model = computeDrawingModel(element, bars);
   const svg = buildDrawingSvg(model, {
     width: SVG_W,
     height: SVG_H,
     companyName: settings?.companyName,
+    scale,
   });
 
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const pageW = doc.internal.pageSize.getWidth();
-  const pageH = doc.internal.pageSize.getHeight();
   const margin = 10;
-  const availW = pageW - margin * 2;
-  const availH = pageH - margin * 2;
-  const scale = Math.min(availW / SVG_W, availH / SVG_H);
-  const drawW = SVG_W * scale;
-  const drawH = SVG_H * scale;
+  // Place the sheet at exactly the factor the SVG was built around, so the
+  // chosen 1:N scale measures correctly with a ruler off the printout.
+  const pdfScale = PAPER_MM_PER_SVG_UNIT;
+  const drawW = SVG_W * pdfScale;
+  const drawH = SVG_H * pdfScale;
 
   // Render the drawing SVG into the PDF. svg2pdf needs the node attached.
   const holder = document.createElement("div");

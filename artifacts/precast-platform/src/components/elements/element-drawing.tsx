@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Element,
   useGetBBS,
@@ -10,10 +10,19 @@ import {
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { DraftingCompass } from "lucide-react";
 import { computeDrawingModel } from "@/lib/drawing/geometry";
-import { buildDrawingSvg } from "@/lib/drawing/svg";
+import { buildDrawingSvg, STANDARD_SCALES } from "@/lib/drawing/svg";
 import ExportMenu from "./export-menu";
+
+const AUTO = "auto";
 
 interface Props {
   element: Element;
@@ -30,13 +39,16 @@ export default function ElementDrawing({ element }: Props) {
     query: { queryKey: getGetSettingsQueryKey() },
   });
 
+  const [scaleChoice, setScaleChoice] = useState<string>(AUTO);
+  const scale = scaleChoice === AUTO ? undefined : Number(scaleChoice);
+
   const { svg, viewLabel } = useMemo(() => {
     const model = computeDrawingModel(element, bars ?? []);
     return {
-      svg: buildDrawingSvg(model, { companyName: settings?.companyName }),
+      svg: buildDrawingSvg(model, { companyName: settings?.companyName, scale }),
       viewLabel: model.views.map((v) => v.name).join(" / ") || "Production Views",
     };
-  }, [element, bars, settings?.companyName]);
+  }, [element, bars, settings?.companyName, scale]);
 
   return (
     <Card className="h-full flex flex-col bg-card border-border shadow-sm overflow-hidden">
@@ -58,7 +70,28 @@ export default function ElementDrawing({ element }: Props) {
             </p>
           </div>
         </div>
-        <ExportMenu element={element} bars={bars ?? []} bbs={bbs} settings={settings} />
+        <div className="flex items-center gap-2">
+          <Select value={scaleChoice} onValueChange={setScaleChoice}>
+            <SelectTrigger className="h-8 w-[120px] text-xs" aria-label="Drawing scale">
+              <SelectValue placeholder="Scale" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={AUTO}>Scale: Auto</SelectItem>
+              {STANDARD_SCALES.map((s) => (
+                <SelectItem key={s} value={String(s)}>
+                  Scale 1:{s}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <ExportMenu
+            element={element}
+            bars={bars ?? []}
+            bbs={bbs}
+            settings={settings}
+            scale={scale}
+          />
+        </div>
       </CardHeader>
 
       <CardContent className="p-4 flex-1 overflow-auto bg-muted/10">

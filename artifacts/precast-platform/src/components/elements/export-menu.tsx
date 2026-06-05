@@ -32,9 +32,11 @@ interface Props {
   bbs?: BBSResult;
   settings?: Settings;
   size?: "sm" | "default";
+  // Drawing scale denominator (1:scale). Omit to auto-pick.
+  scale?: number;
 }
 
-export default function ExportMenu({ element, bars, bbs, settings, size = "sm" }: Props) {
+export default function ExportMenu({ element, bars, bbs, settings, size = "sm", scale }: Props) {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -53,7 +55,7 @@ export default function ExportMenu({ element, bars, bbs, settings, size = "sm" }
   const handlePdf = async () => {
     setBusy(true);
     try {
-      await exportProductionPdf(element, bars, bbs, settings);
+      await exportProductionPdf(element, bars, bbs, settings, scale);
       toast({ title: "Exported", description: "Production drawing PDF downloaded." });
     } catch (e) {
       toast({
