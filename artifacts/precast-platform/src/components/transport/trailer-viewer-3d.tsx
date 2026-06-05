@@ -263,6 +263,136 @@ function TrailerMesh({ trailer, cgPos }: { trailer: TrailerConfig; cgPos: THREE.
   );
 }
 
+// --- Type-aware visual geometry -------------------------------------------
+// Visual only: the rendered silhouette reflects the element type so a loaded
+// trailer is readable. All load math (placement, rotation, stacking, collision,
+// CG/axle) still uses the bounding box (w=width/x, h=height/y, l=length/z).
+type ElementShape = "hcyl" | "vcyl" | "frustum" | "dtee" | "uchan" | "lshape" | "stair" | "box";
+
+function shapeOf(type: string): ElementShape {
+  switch (type) {
+    case "pipe":
+    case "jacking_pipe":
+    case "pile":
+      return "hcyl";
+    case "manhole_ring":
+    case "manhole_base":
+    case "chamber":
+    case "catch_pit":
+      return "vcyl";
+    case "cone_section":
+      return "frustum";
+    case "double_tee":
+      return "dtee";
+    case "u_drain":
+      return "uchan";
+    case "l_wall":
+      return "lshape";
+    case "staircase":
+      return "stair";
+    default:
+      return "box";
+  }
+}
+
+function buildGeometry(type: string, w: number, h: number, l: number): THREE.BufferGeometry {
+  const W = Math.max(0.02, w), H = Math.max(0.02, h), L = Math.max(0.02, l);
+  const shape = shapeOf(type);
+
+  // Round bar lying along its length (axis = Z)
+  if (shape === "hcyl") {
+    const r = Math.min(W, H) / 2;
+    const g = new THREE.CylinderGeometry(r, r, L, 24);
+    g.rotateX(Math.PI / 2);
+    return g;
+  }
+  // Upright circular chamber/ring (axis = Y)
+  if (shape === "vcyl") {
+    const r = Math.min(W, L) / 2;
+    return new THREE.CylinderGeometry(r, r, H, 24);
+  }
+  // Tapered cone section (frustum, axis = Y)
+  if (shape === "frustum") {
+    const rB = Math.min(W, L) / 2;
+    return new THREE.CylinderGeometry(rB * 0.55, rB, H, 24);
+  }
+  // Rectangular families (beam, slab, wall panel, box culvert, …)
+  if (shape === "box") {
+    return new THREE.BoxGeometry(W, H, L);
+  }
+
+  // Extruded cross-section profiles
+  const w2 = W / 2, h2 = H / 2;
+  const profile = new THREE.Shape();
+  let depth = L; // extrude along Z (length) unless overridden
+
+  if (shape === "dtee") {
+    // Double-tee: flange across the top with two stems (π profile)
+    const ft = H * 0.28, sw = W * 0.16, sx = W * 0.26;
+    profile.moveTo(-w2, h2);
+    profile.lineTo(w2, h2);
+    profile.lineTo(w2, h2 - ft);
+    profile.lineTo(sx + sw / 2, h2 - ft);
+    profile.lineTo(sx + sw / 2, -h2);
+    profile.lineTo(sx - sw / 2, -h2);
+    profile.lineTo(sx - sw / 2, h2 - ft);
+    profile.lineTo(-sx + sw / 2, h2 - ft);
+    profile.lineTo(-sx + sw / 2, -h2);
+    profile.lineTo(-sx - sw / 2, -h2);
+    profile.lineTo(-sx - sw / 2, h2 - ft);
+    profile.lineTo(-w2, h2 - ft);
+    profile.closePath();
+  } else if (shape === "uchan") {
+    // U-drain: open-top channel
+    const t = Math.min(W, H) * 0.18;
+    profile.moveTo(-w2, -h2);
+    profile.lineTo(w2, -h2);
+    profile.lineTo(w2, h2);
+    profile.lineTo(w2 - t, h2);
+    profile.lineTo(w2 - t, -h2 + t);
+    profile.lineTo(-w2 + t, -h2 + t);
+    profile.lineTo(-w2 + t, h2);
+    profile.lineTo(-w2, h2);
+    profile.closePath();
+  } else if (shape === "lshape") {
+    // L-wall: vertical stem + horizontal base
+    const ts = W * 0.32, tb = H * 0.22;
+    profile.moveTo(-w2, -h2);
+    profile.lineTo(w2, -h2);
+    profile.lineTo(w2, -h2 + tb);
+    profile.lineTo(-w2 + ts, -h2 + tb);
+    profile.lineTo(-w2 + ts, h2);
+    profile.lineTo(-w2, h2);
+    profile.closePath();
+  } else {
+    // Staircase: stepped side profile (built in length×height, extruded across width)
+    const l2 = L / 2;
+    const steps = 5, dl = L / steps, dh = H / steps;
+    profile.moveTo(-l2, -h2);
+    profile.lineTo(l2, -h2);
+    profile.lineTo(l2, h2);
+    let x = l2, y = h2;
+    for (let i = 0; i < steps; i++) {
+      x -= dl; profile.lineTo(x, y);
+      y -= dh; profile.lineTo(x, y);
+    }
+    profile.closePath();
+    depth = W;
+  }
+
+  const g = new THREE.ExtrudeGeometry(profile, { depth, bevelEnabled: false });
+  if (shape === "stair") g.rotateY(Math.PI / 2); // length→Z, width→X
+  g.center();
+  return g;
+}
+
+function useElementGeometry(type: string, w: number, h: number, l: number) {
+  const geometry = useMemo(() => buildGeometry(type, w, h, l), [type, w, h, l]);
+  const edges = useMemo(() => new THREE.EdgesGeometry(geometry), [geometry]);
+  useEffect(() => () => { geometry.dispose(); edges.dispose(); }, [geometry, edges]);
+  return { geometry, edges };
+}
+
 function ElementMesh({ el, trailer, selected, onSelect, onDragStart }: {
   el: PlacedElement;
   trailer: TrailerConfig;
@@ -276,10 +406,12 @@ function ElementMesh({ el, trailer, selected, onSelect, onDragStart }: {
   const threeY = trailer.deckHeight + el.z + eH / 2;
   const threeZ = el.x + eLen / 2 - trailer.trailerLength / 2;
   const col = el.color ?? "#3b82f6";
+  const { geometry, edges } = useElementGeometry(el.elementType, eWid, eH, eLen);
 
   return (
     <group position={[threeX, threeY, threeZ]}>
       <mesh
+        geometry={geometry}
         onPointerDown={(e) => {
           e.stopPropagation();
           onDragStart({ id: el.id, offsetX: e.point.x - threeX, offsetZ: e.point.z - threeZ, eLen, eWid });
@@ -287,12 +419,10 @@ function ElementMesh({ el, trailer, selected, onSelect, onDragStart }: {
         onClick={(e) => { e.stopPropagation(); onSelect(el.id); }}
         castShadow
       >
-        <boxGeometry args={[eWid, eH, eLen]} />
         <meshLambertMaterial color={selected ? "#f59e0b" : col} transparent opacity={0.88} />
       </mesh>
       {/* Edge outline */}
-      <lineSegments>
-        <edgesGeometry args={[new THREE.BoxGeometry(eWid + 0.008, eH + 0.008, eLen + 0.008)]} />
+      <lineSegments geometry={edges}>
         <lineBasicMaterial color={selected ? "#fbbf24" : "#94a3b8"} transparent opacity={0.6} />
       </lineSegments>
     </group>
