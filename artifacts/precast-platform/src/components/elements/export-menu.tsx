@@ -101,9 +101,9 @@ export default function ExportMenu({ element, bars, bbs, settings, size = "sm", 
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Bar Bending Schedule</DropdownMenuLabel>
         <DropdownMenuItem
-          onClick={() => {
+          onClick={async () => {
             const b = guardBbs();
-            if (b) exportBbsExcel(b, element, settings);
+            if (b) await exportBbsExcel(b, element, settings);
           }}
         >
           <Sheet className="w-4 h-4 mr-2" /> BBS (Excel)

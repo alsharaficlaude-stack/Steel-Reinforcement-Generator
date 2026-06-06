@@ -1,4 +1,4 @@
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import type {
   BBSResult,
   Element,
@@ -96,11 +96,14 @@ export function exportBbsCsv(
   );
 }
 
-export function exportBbsExcel(
+export async function exportBbsExcel(
   bbs: BBSResult,
   element: Element,
   settings?: Settings,
-): void {
+): Promise<void> {
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet("BBS");
+
   const aoa: (string | number)[][] = [];
   if (settings?.companyName) aoa.push([settings.companyName]);
   aoa.push([`Bar Bending Schedule - ${element.name}`]);
@@ -110,13 +113,15 @@ export function exportBbsExcel(
   for (const r of rowValues(bbs)) aoa.push(r);
   for (const r of summaryRows(bbs)) aoa.push(r);
 
-  const ws = XLSX.utils.aoa_to_sheet(aoa);
-  ws["!cols"] = HEADERS.map((h) => ({ wch: Math.max(8, h.length + 2) }));
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, "BBS");
-  const out = XLSX.write(wb, { bookType: "xlsx", type: "array" }) as ArrayBuffer;
+  for (const row of aoa) {
+    ws.addRow(row);
+  }
+
+  ws.columns = HEADERS.map((h) => ({ width: Math.max(8, h.length + 2) }));
+
+  const buffer = await wb.xlsx.writeBuffer();
   downloadBlob(
-    new Blob([out], {
+    new Blob([buffer], {
       type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     }),
     `BBS_${safeFileName(element.name)}.xlsx`,
