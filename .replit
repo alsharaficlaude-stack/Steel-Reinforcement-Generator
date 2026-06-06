@@ -21,6 +21,11 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
+packages = ["zip"]
+
+[[ports]]
+localPort = 3001
+externalPort = 3001
 
 [[ports]]
 localPort = 8080
