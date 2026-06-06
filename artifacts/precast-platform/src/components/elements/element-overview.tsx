@@ -378,10 +378,10 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
               </mesh>
               {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
                 <mesh
-                  position={[(innerR + (wallT + o.nibW) / 2) * Math.cos(o.ang), o.y, (innerR + (wallT + o.nibW) / 2) * Math.sin(o.ang)]}
+                  position={[(innerR + wallT) * Math.cos(o.ang), o.y, (innerR + wallT) * Math.sin(o.ang)]}
                   rotation={[0, Math.PI / 2 - o.ang, 0]}
                 >
-                  <boxGeometry args={[o.r * 2 + 2 * o.nibH, o.r * 2 + 2 * o.nibH, wallT + o.nibW]} />
+                  <boxGeometry args={[o.nibW, o.nibH, wallT * 2]} />
                   <meshStandardMaterial color={concreteColor} transparent opacity={0.6} side={THREE.DoubleSide} roughness={0.7} />
                 </mesh>
               )}
@@ -446,10 +446,10 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
         o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
           <mesh
             key={`nib${i}`}
-            position={[(innerR + (wallT + o.nibW) / 2) * Math.cos(o.ang), o.y, (innerR + (wallT + o.nibW) / 2) * Math.sin(o.ang)]}
+            position={[(innerR + wallT) * Math.cos(o.ang), o.y, (innerR + wallT) * Math.sin(o.ang)]}
             rotation={[0, Math.PI / 2 - o.ang, 0]}
           >
-            <boxGeometry args={[(o.r * 2 + 2 * o.nibH) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9, (wallT + o.nibW) * 0.9]} />
+            <boxGeometry args={[o.nibW * 0.9, o.nibH * 0.9, wallT * 2 * 0.9]} />
             <meshStandardMaterial color={nibBarColor} wireframe />
           </mesh>
         ) : null,
@@ -753,8 +753,8 @@ function BoxChamberModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar
                 <meshStandardMaterial color="#0d1b2a" />
               </mesh>
               {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
-                <mesh position={[o.side * (IW / 2 + (WT + o.nibW) / 2), o.y, o.z]}>
-                  <boxGeometry args={[WT + o.nibW, o.r * 2 + 2 * o.nibH, o.r * 2 + 2 * o.nibH]} />
+                <mesh position={[o.side * (IW / 2 + WT), o.y, o.z]}>
+                  <boxGeometry args={[WT * 2, o.nibH, o.nibW]} />
                   <meshStandardMaterial color={concreteColor} transparent opacity={0.6} roughness={0.7} />
                 </mesh>
               )}
@@ -803,8 +803,8 @@ function BoxChamberModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar
       {/* nib steel — block cage around each penetration */}
       {vis.nib && openings.map((o, i) =>
         o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
-          <mesh key={`nib${i}`} position={[o.side * (IW / 2 + (WT + o.nibW) / 2), o.y, o.z]}>
-            <boxGeometry args={[(WT + o.nibW) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9]} />
+          <mesh key={`nib${i}`} position={[o.side * (IW / 2 + WT), o.y, o.z]}>
+            <boxGeometry args={[WT * 2 * 0.9, o.nibH * 0.9, o.nibW * 0.9]} />
             <meshStandardMaterial color={nibBarColor} wireframe />
           </mesh>
         ) : null,
@@ -870,8 +870,8 @@ function HeadwallModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar[]
                 <meshStandardMaterial color="#0d1b2a" />
               </mesh>
               {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
-                <mesh position={[o.x, o.y, o.nibW / 2]}>
-                  <boxGeometry args={[o.r * 2 + 2 * o.nibH, o.r * 2 + 2 * o.nibH, T + o.nibW]} />
+                <mesh position={[o.x, o.y, T / 2]}>
+                  <boxGeometry args={[o.nibW, o.nibH, T * 2]} />
                   <meshStandardMaterial color={concreteColor} transparent opacity={0.6} roughness={0.7} />
                 </mesh>
               )}
@@ -903,8 +903,8 @@ function HeadwallModel({ dims, bars, sc, vis, cover }: { dims: Dims; bars: Bar[]
       {/* nib steel — block cage around each penetration */}
       {vis.nib && openings.map((o, i) =>
         o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
-          <mesh key={`nib${i}`} position={[o.x, o.y, o.nibW / 2]}>
-            <boxGeometry args={[(o.r * 2 + 2 * o.nibH) * 0.9, (o.r * 2 + 2 * o.nibH) * 0.9, (T + o.nibW) * 0.9]} />
+          <mesh key={`nib${i}`} position={[o.x, o.y, T / 2]}>
+            <boxGeometry args={[o.nibW * 0.9, o.nibH * 0.9, T * 2 * 0.9]} />
             <meshStandardMaterial color={nibBarColor} wireframe />
           </mesh>
         ) : null,

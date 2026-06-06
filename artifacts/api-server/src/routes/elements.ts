@@ -34,21 +34,20 @@ function stableStringify(value: unknown): string {
 }
 
 // Extra concrete volume of the shear-nib blocks (haunches) that locally thicken
-// the wall around each pipe penetration. Each block is a solid rectangle of face
-// (dia + 2·nibHeight) square that projects nibWidth out past the wall face; the
-// pipe passes straight through it. The added concrete per opening is therefore
-// the projecting block minus the pipe bore through it:
-//   [(dia + 2·nibHeight)² − π·(dia/2)²] · nibWidth.
+// the wall around each pipe penetration. Each block face (in the wall plane) is
+// nibWidth (wide) × nibHeight (tall) — the overall block dimensions — with the
+// pipe bore through it; the block projects one wall thickness out past the wall
+// face. The added concrete per opening is the projecting haunch minus the pipe
+// bore through it:  [nibWidth·nibHeight − π·(dia/2)²] · wallThickness.
 // Returns 0 when no opening carries a sized nib.
-function nibCollarVolume(dims: Record<string, unknown>): number {
+function nibCollarVolume(dims: Record<string, unknown>, wallThickness: number): number {
   let v = 0;
   for (const o of getOpenings(dims)) {
     const nibW = o.nibWidth / 1000;
     const nibH = o.nibHeight / 1000;
     const dia = o.diameter / 1000;
     if (nibW <= 0 || nibH <= 0 || dia <= 0) continue;
-    const face = dia + 2 * nibH;
-    v += (face * face - Math.PI * (dia / 2) ** 2) * nibW;
+    v += Math.max(0, nibW * nibH - Math.PI * (dia / 2) ** 2) * wallThickness;
   }
   return v;
 }
@@ -106,7 +105,7 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
       const dia = o.diameter / 1000;
       volume = Math.max(0, volume - Math.PI * (dia / 2) ** 2 * wallT);
     }
-    volume += nibCollarVolume(dims);
+    volume += nibCollarVolume(dims, wallT);
   } else if (["box_culvert", "rectangular_utility_chamber", "pipe_headwall"].includes(elementType)) {
     const iw = IW || W || 1;
     const ih = IH2 || H || 1;
@@ -122,7 +121,7 @@ function calcConcreteDimensions(dims: Record<string, unknown>, elementType: stri
       const dia = o.diameter / 1000;
       volume = Math.max(0, volume - Math.PI * (dia / 2) ** 2 * wt);
     }
-    volume += nibCollarVolume(dims);
+    volume += nibCollarVolume(dims, wt);
   } else if (["wall_panel", "sandwich_panel"].includes(elementType)) {
     const w = W || L || 1;
     const h = H || 1;

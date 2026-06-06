@@ -300,8 +300,29 @@ function buildCircular(
       const cx = rb * Math.cos(a);
       const cy = rb * Math.sin(a);
       if (o.nibWidth > 0 && o.nibHeight > 0) {
-        const bf = o.diameter + 2 * o.nibHeight;
-        plan.push(rect(cx - bf / 2, cy - bf / 2, bf, bf, "CONCRETE", true));
+        // Plan footprint of the nib block: nibWidth wide (tangential), spanning
+        // the wall and projecting one wall thickness out (radial depth = 2·wall).
+        // Oriented to the opening's radial axis so non-cardinal openings draw true.
+        const bw = o.nibWidth;
+        const bd = 2 * wall;
+        const tx = -Math.sin(a), ty = Math.cos(a); // tangential unit
+        const rx = Math.cos(a), ry = Math.sin(a); // radial unit
+        const corner = (u: number, v: number): [number, number] => [
+          cx + u * tx + v * rx,
+          cy + u * ty + v * ry,
+        ];
+        plan.push({
+          type: "polyline",
+          layer: "CONCRETE",
+          closed: true,
+          dashed: true,
+          points: [
+            corner(-bw / 2, -bd / 2),
+            corner(bw / 2, -bd / 2),
+            corner(bw / 2, bd / 2),
+            corner(-bw / 2, bd / 2),
+          ],
+        });
       }
       plan.push(circle(cx, cy, o.diameter / 2, "VOID", true));
     });
@@ -361,9 +382,11 @@ function buildCircular(
     for (const o of openings) {
       if (o.nibWidth <= 0 || o.nibHeight <= 0) continue;
       const oy = base + (o.elevation > 0 ? Math.min(o.elevation, H) : H * 0.5);
-      const ch = o.diameter + 2 * o.nibHeight;
-      const d = wall + o.nibWidth;
-      sec.push(rect(leftOuter - o.nibWidth, oy - ch / 2, d, ch, "CONCRETE"));
+      // Block height (vertical) = nibHeight; spans the wall and projects one wall
+      // thickness out past each face (radial depth = 2·wall).
+      const ch = o.nibHeight;
+      const d = wall * 2;
+      sec.push(rect(leftOuter - wall, oy - ch / 2, d, ch, "CONCRETE"));
       sec.push(rect(rightOuter - wall, oy - ch / 2, d, ch, "CONCRETE"));
     }
     sec.push(text(0, base + H * 0.5, `SHEAR NIB BLOCK`, OD * 0.05));
@@ -409,8 +432,8 @@ function buildCircular(
     const x = openings.length === 1 ? 0 : -ro + (OD * (i + 1)) / (openings.length + 1);
     const oy = base + (o.elevation > 0 ? Math.min(o.elevation, H) : H * 0.5);
     if (o.nibWidth > 0 && o.nibHeight > 0) {
-      const bf = o.diameter + 2 * o.nibHeight;
-      elev.push(rect(x - bf / 2, oy - bf / 2, bf, bf, "CONCRETE", true));
+      // Block face on the external face = nibWidth (wide) × nibHeight (tall).
+      elev.push(rect(x - o.nibWidth / 2, oy - o.nibHeight / 2, o.nibWidth, o.nibHeight, "CONCRETE", true));
     }
     elev.push(circle(x, oy, o.diameter / 2, "VOID", true));
   });
@@ -465,9 +488,11 @@ function buildBox(
     for (const o of openings) {
       if (o.nibWidth <= 0 || o.nibHeight <= 0) continue;
       const oy = o.elevation > 0 ? Math.min(botT + o.elevation, OH) : botT + IH * 0.5;
-      const ch = o.diameter + 2 * o.nibHeight;
-      const d = wall + o.nibWidth;
-      sec.push(rect(-o.nibWidth, oy - ch / 2, d, ch, "CONCRETE"));
+      // Block height (vertical) = nibHeight; spans the wall and projects one wall
+      // thickness out past each side face (depth = 2·wall).
+      const ch = o.nibHeight;
+      const d = wall * 2;
+      sec.push(rect(-wall, oy - ch / 2, d, ch, "CONCRETE"));
       sec.push(rect(OW - wall, oy - ch / 2, d, ch, "CONCRETE"));
     }
     sec.push(text(OW / 2, botT + IH * 0.5, `NIB BLOCK`, OW * 0.045));
@@ -494,8 +519,8 @@ function buildBox(
       const x = (L * (i + 1)) / (openings.length + 1);
       const oy = o.elevation > 0 ? Math.min(botT + o.elevation, OH) : OH * 0.5;
       if (o.nibWidth > 0 && o.nibHeight > 0) {
-        const bf = o.diameter + 2 * o.nibHeight;
-        elev.push(rect(x - bf / 2, oy - bf / 2, bf, bf, "CONCRETE", true));
+        // Block face on the side face = nibWidth (wide) × nibHeight (tall).
+        elev.push(rect(x - o.nibWidth / 2, oy - o.nibHeight / 2, o.nibWidth, o.nibHeight, "CONCRETE", true));
       }
       elev.push(circle(x, oy, o.diameter / 2, "VOID", true));
     });
@@ -574,8 +599,8 @@ function buildPanel(
       if (o.nibWidth <= 0 || o.nibHeight <= 0) return;
       const x = (L * (i + 1)) / (openings.length + 1);
       const oy = o.elevation > 0 ? Math.min(o.elevation, depth) : depth * 0.5;
-      const bf = o.diameter + 2 * o.nibHeight;
-      elev.push(rect(x - bf / 2, oy - bf / 2, bf, bf, "CONCRETE"));
+      // Block face = nibWidth (wide) × nibHeight (tall) around the penetration.
+      elev.push(rect(x - o.nibWidth / 2, oy - o.nibHeight / 2, o.nibWidth, o.nibHeight, "CONCRETE"));
     });
     elev.push(
       text(L / 2, depth + L * 0.07, `Shear nib block around each opening`, depth * 0.05),

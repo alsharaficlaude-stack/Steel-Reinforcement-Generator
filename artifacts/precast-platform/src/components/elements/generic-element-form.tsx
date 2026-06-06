@@ -3,7 +3,7 @@ import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -354,6 +354,7 @@ export default function GenericElementForm({
                             <FormControl>
                               <Input type="number" {...f} value={f.value ?? ""} placeholder="0 = none" />
                             </FormControl>
+                            <FormDescription>Overall block width (horizontal) around the pipe.</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -367,6 +368,7 @@ export default function GenericElementForm({
                             <FormControl>
                               <Input type="number" {...f} value={f.value ?? ""} placeholder="0 = none" />
                             </FormControl>
+                            <FormDescription>Overall block height (vertical) around the pipe.</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}

@@ -307,26 +307,26 @@ function addShearNib(
   if (groups.size === 0) return;
   const spacing = 150;
   for (const { dia, nibW, nibH, count: cnt } of groups.values()) {
-    // The nib is a solid rectangular block whose face (in the wall plane) is a
-    // square of side `dia + 2·nibH` with the bore through it; it projects `nibW`
-    // out of the wall. Bars are distributed around that block-face perimeter.
-    const face = dia + 2 * nibH;
-    const perBar = Math.max(6, barsAround(face, spacing, 6));
-    const count = perBar * cnt;
+    // The nib is a solid rectangular block whose face (in the wall plane) is
+    // `nibW` (wide) × `nibH` (tall) — the overall block dimensions — with the
+    // pipe bore (Ø dia) passing through it. Bars are distributed across the
+    // block face: vertical lines over the width, horizontal lines up the height.
+    const acrossW = Math.max(2, Math.round(nibW / spacing) + 1); // vertical bars over width
+    const acrossH = Math.max(2, Math.round(nibH / spacing) + 1); // horizontal bars up height
     b.add({
-      barType: "main", diameter: nibDia, quantity: count, shapeCode: "25",
+      barType: "main", diameter: nibDia, quantity: acrossW * cnt, shapeCode: "25",
       zone: "SHEAR NIB U-BARS", spacing,
       dimensionA: Math.round(nibH - cover), dimensionB: Math.round(nibW),
       notes: `Block U-bars around Ø${dia} penetration`,
     });
     b.add({
-      barType: "main", diameter: nibDia, quantity: count, shapeCode: "11",
+      barType: "main", diameter: nibDia, quantity: acrossH * cnt, shapeCode: "11",
       zone: "SHEAR NIB L-BARS", spacing,
       dimensionA: Math.round(nibW + anchorageLength(nibDia)), dimensionB: Math.round(nibH),
       notes: "Block L-bars anchored into wall",
     });
     b.add({
-      barType: "stirrup", diameter: nibDia, quantity: count, shapeCode: "51",
+      barType: "stirrup", diameter: nibDia, quantity: Math.max(acrossW, acrossH) * cnt, shapeCode: "51",
       zone: "SHEAR NIB STIRRUPS", spacing,
       dimensionA: Math.max(40, Math.round(nibW - 2 * cover)),
       dimensionB: Math.max(40, Math.round(nibH - 2 * cover)),
@@ -334,8 +334,8 @@ function addShearNib(
     });
     b.add({
       barType: "circular", diameter: nibDia, quantity: 2 * cnt, shapeCode: "60",
-      zone: "SHEAR NIB RING", dimensionA: Math.round(face),
-      notes: "Development ring framing penetration",
+      zone: "SHEAR NIB RING", dimensionA: Math.round(dia + 2 * cover),
+      notes: "Development ring hugging penetration",
     });
   }
 }
@@ -347,7 +347,7 @@ function addShearNib(
  */
 function addOpenings(
   b: Builder, openings: Opening[], trimDia: number,
-  interrupted: { vertical?: SuggestedBar[]; ring?: SuggestedBar[]; vertSpacing: number; ringSpacing: number },
+  interrupted: { ring?: SuggestedBar[]; ringSpacing: number },
 ) {
   if (openings.length === 0) return;
   const lap = lapLength(trimDia);
@@ -372,13 +372,11 @@ function addOpenings(
     });
   }
 
-  // Interrupted-bar adjustment — reduce the cage bars cut through by the holes
-  // (summed across every opening at its own diameter).
-  const vReduce = openings.reduce(
-    (s, o) => s + Math.max(1, Math.ceil(o.diameter / interrupted.vertSpacing)), 0);
-  for (const bar of interrupted.vertical ?? []) {
-    bar.quantity = Math.max(MIN_VERTICAL_BARS, bar.quantity - vReduce);
-  }
+  // Vertical cage bars are NOT reduced for openings: a vertical bar that meets a
+  // pipe penetration is locally trimmed/lapped (handled by the trimmer + U-bars
+  // added above), but it still belongs to the schedule, so the full ring of
+  // vertical bars is scheduled. Removing whole bars understates the steel and
+  // contradicts the approved reference schedule.
   const rReduce = openings.reduce(
     (s, o) => s + Math.max(1, Math.ceil(o.diameter / interrupted.ringSpacing)), 0);
   for (const bar of interrupted.ring ?? []) {
@@ -465,8 +463,7 @@ function suggestCircularChamber(
   const openings = getOpenings(dims);
   addShearNib(b, cover, nibDia, openings);
   addOpenings(b, openings, vertDia, {
-    vertical: [innerVert, outerVert], ring: [innerRing, outerRing],
-    vertSpacing, ringSpacing,
+    ring: [innerRing, outerRing], ringSpacing,
   });
 
   // ── Lifting ────────────────────────────────────────────────────────────────
@@ -520,7 +517,7 @@ function suggestBoxChamber(
   const openings = getOpenings(dims);
   addShearNib(b, cover, n(dims.nibBarDia, 12), openings);
   addOpenings(b, openings, mainDia, {
-    vertical: [innerWallV, outerWallV], ring: [], vertSpacing: sp, ringSpacing: sp,
+    ring: [], ringSpacing: sp,
   });
 
   // ── Lifting ────────────────────────────────────────────────────────────────
