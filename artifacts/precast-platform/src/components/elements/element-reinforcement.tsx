@@ -7,11 +7,11 @@ import {
   getListReinforcementQueryKey,
   getGetMaterialTakeoffQueryKey,
 } from "@workspace/api-client-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, RefreshCw, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, RefreshCw, AlertTriangle, Hammer } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import {
@@ -27,6 +27,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 
 interface Props {
   element: Element;
@@ -47,12 +48,12 @@ const rebarSchema = z.object({
 });
 
 const BAR_TYPE_COLORS: Record<string, string> = {
-  main: "bg-orange-500/20 text-orange-400 border-orange-500/30",
-  stirrup: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  link: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  circular: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-  mesh: "bg-green-500/20 text-green-400 border-green-500/30",
-  distribution: "bg-purple-500/20 text-purple-400 border-purple-500/30",
+  main: "bg-orange-500/10 text-orange-500 border-orange-500/20",
+  stirrup: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+  link: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+  circular: "bg-blue-500/10 text-blue-500 border-blue-500/20",
+  mesh: "bg-emerald-500/10 text-emerald-500 border-emerald-500/20",
+  distribution: "bg-purple-500/10 text-purple-500 border-purple-500/20",
 };
 
 export default function ElementReinforcement({ element }: Props) {
@@ -114,28 +115,29 @@ export default function ElementReinforcement({ element }: Props) {
   const totalWeight = rebars.reduce((sum, r) => sum + (r.totalWeight ?? 0), 0);
 
   return (
-    <Card className="h-full flex flex-col bg-card border-border">
-      <CardHeader className="flex flex-row items-center justify-between flex-shrink-0 pb-3">
+    <Card className="h-full flex flex-col bg-card/40 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between border-b border-border/30 bg-muted/10 pb-4">
         <div>
-          <CardTitle>Reinforcement Detailing</CardTitle>
-          {rebars.length > 0 && (
-            <p className="text-xs text-muted-foreground mt-1">
-              {rebars.length} bar marks · Total {totalWeight.toFixed(1)} kg steel
-            </p>
-          )}
+          <CardTitle className="text-lg">Reinforcement Schedule</CardTitle>
+          <CardDescription>Manage rebars, links, and meshes</CardDescription>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-center">
+          {rebars.length > 0 && (
+            <Badge variant="outline" className="hidden sm:inline-flex bg-background font-mono text-xs border-border/60 mr-2">
+              Total {totalWeight.toFixed(1)} kg
+            </Badge>
+          )}
           <AlertDialog>
             <AlertDialogTrigger asChild>
-              <Button size="sm" variant="outline" className="gap-2" disabled={suggestReinf.isPending}>
-                <RefreshCw className={`w-4 h-4 ${suggestReinf.isPending ? "animate-spin" : ""}`} />
-                {suggestReinf.isPending ? "Generating…" : "Regenerate"}
+              <Button size="sm" variant="outline" className="gap-2 bg-background/50" disabled={suggestReinf.isPending}>
+                <RefreshCw className={`w-3.5 h-3.5 ${suggestReinf.isPending ? "animate-spin" : ""}`} />
+                {suggestReinf.isPending ? "Generating…" : "Auto-Generate"}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-yellow-500" />
+                  <AlertTriangle className="w-5 h-5 text-amber-500" />
                   Regenerate Reinforcement
                 </AlertDialogTitle>
                 <AlertDialogDescription>
@@ -145,16 +147,16 @@ export default function ElementReinforcement({ element }: Props) {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleRegenerate}>Regenerate</AlertDialogAction>
+                <AlertDialogAction onClick={handleRegenerate} className="bg-amber-600 hover:bg-amber-700 text-white">Regenerate</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
 
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>
-              <Button size="sm" className="gap-2"><Plus className="w-4 h-4" /> Add Bar</Button>
+              <Button size="sm" className="gap-2 shadow-sm"><Plus className="w-3.5 h-3.5" /> Add Bar</Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl">
+            <DialogContent className="max-w-2xl bg-card border-border/50">
               <DialogHeader>
                 <DialogTitle>Add Reinforcement Bar</DialogTitle>
               </DialogHeader>
@@ -162,13 +164,13 @@ export default function ElementReinforcement({ element }: Props) {
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                   <div className="grid grid-cols-3 gap-4">
                     <FormField control={form.control} name="barMark" render={({ field }) => (
-                      <FormItem><FormLabel>Mark</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>
+                      <FormItem><FormLabel className="text-xs">Mark</FormLabel><FormControl><Input className="bg-background/50 h-9" {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={form.control} name="barType" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Type</FormLabel>
+                        <FormLabel className="text-xs">Type</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger className="bg-background/50 h-9"><SelectValue /></SelectTrigger></FormControl>
                           <SelectContent>
                             <SelectItem value="main">Main</SelectItem>
                             <SelectItem value="stirrup">Stirrup</SelectItem>
@@ -181,9 +183,9 @@ export default function ElementReinforcement({ element }: Props) {
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="diameter" render={({ field }) => (
-                      <FormItem><FormLabel>Dia (mm)</FormLabel><FormControl>
+                      <FormItem><FormLabel className="text-xs">Dia (mm)</FormLabel><FormControl>
                         <Select onValueChange={(v) => field.onChange(Number(v))} defaultValue={String(field.value)}>
-                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectTrigger className="bg-background/50 h-9"><SelectValue /></SelectTrigger>
                           <SelectContent>
                             {[6, 8, 10, 12, 16, 20, 25, 32, 40].map(d => (
                               <SelectItem key={d} value={String(d)}>T{d}</SelectItem>
@@ -193,13 +195,13 @@ export default function ElementReinforcement({ element }: Props) {
                       </FormControl></FormItem>
                     )} />
                     <FormField control={form.control} name="quantity" render={({ field }) => (
-                      <FormItem><FormLabel>Qty</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>
+                      <FormItem><FormLabel className="text-xs">Qty</FormLabel><FormControl><Input type="number" className="bg-background/50 h-9" {...field} /></FormControl></FormItem>
                     )} />
                     <FormField control={form.control} name="shapeCode" render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Shape Code</FormLabel>
+                        <FormLabel className="text-xs">Shape Code</FormLabel>
                         <Select onValueChange={field.onChange} defaultValue={field.value}>
-                          <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger className="bg-background/50 h-9"><SelectValue /></SelectTrigger></FormControl>
                           <SelectContent>
                             <SelectItem value="00">00 — Straight</SelectItem>
                             <SelectItem value="11">11 — L-shape</SelectItem>
@@ -215,21 +217,21 @@ export default function ElementReinforcement({ element }: Props) {
                       </FormItem>
                     )} />
                     <FormField control={form.control} name="zone" render={({ field }) => (
-                      <FormItem><FormLabel>Zone</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                      <FormItem><FormLabel className="text-xs">Zone</FormLabel><FormControl><Input className="bg-background/50 h-9" {...field} value={field.value ?? ""} /></FormControl></FormItem>
                     )} />
                   </div>
-                  <div className="grid grid-cols-4 gap-4 pt-3 border-t border-border">
+                  <div className="grid grid-cols-4 gap-4 pt-4 border-t border-border/40">
                     {(["dimensionA", "dimensionB", "dimensionC", "dimensionD"] as const).map(dim => (
                       <FormField key={dim} control={form.control} name={dim} render={({ field }) => (
                         <FormItem>
-                          <FormLabel>{dim.replace("dimension", "")} (mm)</FormLabel>
-                          <FormControl><Input type="number" {...field} value={field.value ?? ""} /></FormControl>
+                          <FormLabel className="text-xs">{dim.replace("dimension", "")} (mm)</FormLabel>
+                          <FormControl><Input type="number" className="bg-background/50 h-9 font-mono" {...field} value={field.value ?? ""} /></FormControl>
                         </FormItem>
                       )} />
                     ))}
                   </div>
                   <FormField control={form.control} name="spacing" render={({ field }) => (
-                    <FormItem className="max-w-[150px]"><FormLabel>Spacing (mm)</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ""} /></FormControl></FormItem>
+                    <FormItem className="max-w-[150px]"><FormLabel className="text-xs">Spacing (mm)</FormLabel><FormControl><Input type="number" className="bg-background/50 h-9 font-mono" {...field} value={field.value ?? ""} /></FormControl></FormItem>
                   )} />
                   <Button type="submit" className="w-full" disabled={createRebar.isPending}>
                     {createRebar.isPending ? "Saving…" : "Save Bar"}
@@ -243,64 +245,71 @@ export default function ElementReinforcement({ element }: Props) {
 
       <CardContent className="flex-1 overflow-auto p-0">
         <Table>
-          <TableHeader className="bg-muted/40 sticky top-0">
-            <TableRow>
-              <TableHead className="w-16">Mark</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Dia</TableHead>
-              <TableHead>Qty</TableHead>
-              <TableHead>Shape</TableHead>
-              <TableHead>Zone</TableHead>
-              <TableHead className="text-right">A</TableHead>
-              <TableHead className="text-right">B</TableHead>
-              <TableHead className="text-right">Cut L (mm)</TableHead>
-              <TableHead className="text-right">Wt (kg)</TableHead>
-              <TableHead className="w-10" />
+          <TableHeader className="bg-muted/30 sticky top-0 backdrop-blur-md z-10 shadow-sm border-b border-border/30">
+            <TableRow className="border-none hover:bg-transparent">
+              <TableHead className="w-20 text-xs uppercase tracking-wider font-semibold">Mark</TableHead>
+              <TableHead className="text-xs uppercase tracking-wider font-semibold">Type</TableHead>
+              <TableHead className="text-xs uppercase tracking-wider font-semibold">Dia</TableHead>
+              <TableHead className="text-xs uppercase tracking-wider font-semibold text-right">Qty</TableHead>
+              <TableHead className="text-xs uppercase tracking-wider font-semibold text-center">Shape</TableHead>
+              <TableHead className="text-xs uppercase tracking-wider font-semibold">Zone</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wider font-semibold">A</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wider font-semibold">B</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wider font-semibold">Cut (mm)</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wider font-semibold">Wt (kg)</TableHead>
+              <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              [...Array(4)].map((_, i) => (
-                <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-8" /></TableCell>
-                  <TableCell colSpan={9}><Skeleton className="h-4 w-full" /></TableCell>
+              [...Array(6)].map((_, i) => (
+                <TableRow key={i} className="border-b border-border/30">
+                  <TableCell><Skeleton className="h-4 w-10" /></TableCell>
+                  <TableCell colSpan={10}><Skeleton className="h-4 w-full" /></TableCell>
                 </TableRow>
               ))
             ) : rebars.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={11} className="text-center py-12 text-muted-foreground">
-                  <div className="flex flex-col items-center gap-3">
-                    <p className="text-sm">No reinforcement bars defined.</p>
-                    <p className="text-xs">Click <strong>Regenerate</strong> to auto-generate from element dimensions, or <strong>Add Bar</strong> to add manually.</p>
+                <TableCell colSpan={11} className="text-center py-16 text-muted-foreground border-b-0">
+                  <div className="flex flex-col items-center gap-3 opacity-60">
+                    <Hammer className="w-10 h-10 mb-2" />
+                    <p className="text-sm font-medium text-foreground">No reinforcement bars defined</p>
+                    <p className="text-xs">Click <strong>Auto-Generate</strong> or <strong>Add Bar</strong> to begin detailing.</p>
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              rebars.map(r => (
-                <TableRow key={r.id} className="hover:bg-muted/30">
-                  <TableCell className="font-mono font-bold text-sm">{r.barMark}</TableCell>
+              rebars.map((r, i) => (
+                <motion.tr 
+                  key={r.id} 
+                  className="hover:bg-muted/30 border-b border-border/30 group transition-colors"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: i * 0.03, type: "spring", stiffness: 300, damping: 24 }}
+                >
+                  <TableCell className="font-mono font-semibold text-sm">{r.barMark}</TableCell>
                   <TableCell>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border ${BAR_TYPE_COLORS[r.barType ?? "main"] ?? ""}`}>
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium uppercase tracking-wider border ${BAR_TYPE_COLORS[r.barType ?? "main"] ?? ""}`}>
                       {r.barType}
                     </span>
                   </TableCell>
                   <TableCell className="font-mono text-sm">T{r.diameter}</TableCell>
-                  <TableCell className="font-mono text-sm">{r.quantity}</TableCell>
-                  <TableCell className="font-mono text-sm">{r.shapeCode}</TableCell>
-                  <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate">{r.zone || "—"}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{r.dimensionA ?? "—"}</TableCell>
-                  <TableCell className="text-right font-mono text-xs">{r.dimensionB ?? "—"}</TableCell>
+                  <TableCell className="font-mono text-sm text-right">{r.quantity}</TableCell>
+                  <TableCell className="font-mono text-sm text-center">{r.shapeCode}</TableCell>
+                  <TableCell className="text-xs text-muted-foreground max-w-[120px] truncate" title={r.zone ?? ""}>{r.zone || "—"}</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{r.dimensionA ?? "—"}</TableCell>
+                  <TableCell className="text-right font-mono text-xs text-muted-foreground">{r.dimensionB ?? "—"}</TableCell>
                   <TableCell className="text-right font-mono text-xs">{r.cutLength?.toFixed(0) ?? "—"}</TableCell>
-                  <TableCell className="text-right font-mono text-sm font-medium text-blue-400">
+                  <TableCell className="text-right font-mono text-sm font-medium">
                     {r.totalWeight ? r.totalWeight.toFixed(2) : "—"}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-right pr-4">
                     <Button variant="ghost" size="icon" onClick={() => handleDelete(r.id)}
-                      className="text-destructive hover:bg-destructive/10 h-7 w-7">
+                      className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-7 w-7 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>
                   </TableCell>
-                </TableRow>
+                </motion.tr>
               ))
             )}
           </TableBody>

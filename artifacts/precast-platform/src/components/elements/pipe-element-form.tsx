@@ -8,9 +8,7 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
-import { Info } from "lucide-react";
+import { Info, Settings2, Ruler, Cog, Anchor } from "lucide-react";
 import type { ElementInputElementType } from "@workspace/api-client-react";
 
 // ─── Standard → Class mapping ────────────────────────────────────────────────
@@ -122,7 +120,6 @@ export interface PipeElementFormProps {
   isPending: boolean;
   onBack: () => void;
   defaultConcreteGrade?: string;
-  /** When provided (edit mode), prefills the form and suppresses standard-driven auto-resets on mount. */
   initialValues?: Partial<PipeFormValues>;
   submitLabel?: string;
   pendingLabel?: string;
@@ -185,8 +182,6 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
     },
   });
 
-  // Refs to skip standard-driven auto-resets on the first run while editing,
-  // so loaded values (pipe class, cover) are not clobbered on mount.
   const classResetMounted = useRef(false);
   const coverAutoMounted = useRef(false);
 
@@ -197,7 +192,6 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
       "pipeStandard", "pipeClass", "wallType", "distributionLayout"],
   });
 
-  // Auto-calculate OD or WT
   useEffect(() => {
     const ID = Number(internalDiameter) || 0;
     if (geometryMode === "id_od") {
@@ -211,9 +205,8 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
         form.setValue("externalDiameter", parseFloat((ID + 2 * WT).toFixed(1)));
       }
     }
-  }, [internalDiameter, externalDiameter, wallThickness, geometryMode]);
+  }, [internalDiameter, externalDiameter, wallThickness, geometryMode, form]);
 
-  // Auto-set cover from standard/class
   useEffect(() => {
     if (isEditing && !coverAutoMounted.current) {
       coverAutoMounted.current = true;
@@ -221,16 +214,14 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
     }
     const stdCover = STANDARD_COVERS[pipeStandard]?.[pipeClass];
     if (stdCover) form.setValue("c1Cover", stdCover);
-  }, [pipeStandard, pipeClass]);
+  }, [pipeStandard, pipeClass, isEditing, form]);
 
-  // Prefill concrete grade from platform settings (only while untouched)
   useEffect(() => {
     if (!defaultConcreteGrade) return;
     if (form.getFieldState("concreteGrade").isDirty) return;
     form.setValue("concreteGrade", defaultConcreteGrade);
   }, [defaultConcreteGrade, form]);
 
-  // Reset pipe class when standard changes
   useEffect(() => {
     if (isEditing && !classResetMounted.current) {
       classResetMounted.current = true;
@@ -238,7 +229,7 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
     }
     const classes = PIPE_CLASSES[pipeStandard] ?? [];
     if (classes.length > 0) form.setValue("pipeClass", classes[0].value);
-  }, [pipeStandard]);
+  }, [pipeStandard, isEditing, form]);
 
   const availableClasses = useMemo(() => PIPE_CLASSES[pipeStandard] ?? [], [pipeStandard]);
 
@@ -248,7 +239,6 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
 
   const cageCount = showCage3 ? 3 : showCage2 ? 2 : 1;
 
-  // Derived geometry display values
   const ID = Number(internalDiameter) || 0;
   const OD = Number(externalDiameter) || 0;
   const WT = Number(wallThickness) || 0;
@@ -315,449 +305,328 @@ export default function PipeElementForm({ elementType, onSubmit, isPending, onBa
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-0">
-        {/* ── Header fields ── */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 border-b border-border">
+      <form onSubmit={form.handleSubmit(handleSubmit)} className="flex flex-col h-full">
+        {/* Header fields */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-5 p-6 border-b border-border/50 bg-background/30">
           <FormField control={form.control} name="name" render={({ field }) => (
-            <FormItem className="col-span-2"><FormLabel>Element Name *</FormLabel>
-              <FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem className="col-span-2">
+              <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Element Name *</FormLabel>
+              <FormControl><Input {...field} className="bg-background focus-visible:ring-primary/50" /></FormControl>
+              <FormMessage />
+            </FormItem>
           )} />
           <FormField control={form.control} name="drawingNumber" render={({ field }) => (
-            <FormItem><FormLabel>Drawing No.</FormLabel>
-              <FormControl><Input {...field} /></FormControl></FormItem>
+            <FormItem>
+              <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Drawing No.</FormLabel>
+              <FormControl><Input {...field} className="bg-background font-mono text-sm focus-visible:ring-primary/50" /></FormControl>
+            </FormItem>
           )} />
           <FormField control={form.control} name="concreteGrade" render={({ field }) => (
-            <FormItem><FormLabel>Concrete Grade</FormLabel>
-              <FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+            <FormItem>
+              <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Concrete Grade</FormLabel>
+              <FormControl><Input {...field} className="bg-background font-mono text-sm focus-visible:ring-primary/50" /></FormControl>
+              <FormMessage />
+            </FormItem>
           )} />
         </div>
 
-        {/* ── Tabbed sections ── */}
-        <Tabs defaultValue="classification" className="w-full">
-          <TabsList className="w-full justify-start rounded-none border-b border-border bg-transparent h-10 px-6 gap-1 overflow-x-auto">
-            {[
-              ["classification", "Classification"],
-              ["geometry",       "Geometry"],
-              ["reinforcement",  "Reinforcement"],
-              ["layout",         "Distribution"],
-              ["joint",          "Joint Details"],
-              ["lifting",        "Lifting"],
-            ].map(([value, label]) => (
-              <TabsTrigger key={value} value={value}
-                className="text-xs rounded-md data-[state=active]:bg-primary data-[state=active]:text-primary-foreground px-3 h-7">
-                {label}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+        {/* Tabbed sections */}
+        <div className="flex-1">
+          <Tabs defaultValue="classification" className="w-full h-full flex flex-col">
+            <div className="px-6 border-b border-border/50 bg-muted/10">
+              <TabsList className="bg-transparent h-12 gap-6 p-0">
+                {[
+                  ["classification", "Classification", Settings2],
+                  ["geometry",       "Geometry", Ruler],
+                  ["reinforcement",  "Reinforcement", Cog],
+                  ["joint",          "Joint Details", Anchor],
+                ].map(([value, label, Icon]) => (
+                  <TabsTrigger key={value as string} value={value as string}
+                    className="data-[state=active]:bg-transparent data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-primary rounded-none px-0 h-12 font-medium text-muted-foreground data-[state=active]:text-foreground transition-none">
+                    {/* @ts-ignore */}
+                    <Icon className="w-4 h-4 mr-2" />
+                    {label as string}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
 
-          {/* ──────────── CLASSIFICATION ──────────── */}
-          <TabsContent value="classification" className="p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <FormField control={form.control} name="pipeType" render={({ field }) => (
-                <FormItem><FormLabel>Pipe Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="rcp">Reinforced Concrete Pipe (RCP)</SelectItem>
-                      <SelectItem value="jacking">Jacking Pipe</SelectItem>
-                      <SelectItem value="pressure">Pressure Pipe</SelectItem>
-                      <SelectItem value="non_pressure">Non-Pressure Pipe</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )} />
-
-              <FormField control={form.control} name="pipeStandard" render={({ field }) => (
-                <FormItem><FormLabel>Standard</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="astm_c76">ASTM C76</SelectItem>
-                      <SelectItem value="astm_c361">ASTM C361</SelectItem>
-                      <SelectItem value="en_1916">EN 1916</SelectItem>
-                      <SelectItem value="bs_5911">BS 5911</SelectItem>
-                      <SelectItem value="as_4058">AS 4058</SelectItem>
-                      <SelectItem value="custom">Custom Standard</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )} />
-
-              <FormField control={form.control} name="pipeClass" render={({ field }) => (
-                <FormItem><FormLabel>Pipe Class</FormLabel>
-                  {pipeStandard === "custom" ? (
-                    <FormControl><Input {...field} placeholder="Enter class" /></FormControl>
-                  ) : (
+            {/* CLASSIFICATION */}
+            <TabsContent value="classification" className="p-6 m-0 space-y-6 focus-visible:outline-none">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <FormField control={form.control} name="pipeType" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Pipe Type</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                      <FormControl><SelectTrigger className="bg-background/50"><SelectValue /></SelectTrigger></FormControl>
                       <SelectContent>
-                        {availableClasses.map(c => (
-                          <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
-                        ))}
+                        <SelectItem value="rcp">Reinforced Concrete Pipe (RCP)</SelectItem>
+                        <SelectItem value="jacking">Jacking Pipe</SelectItem>
+                        <SelectItem value="pressure">Pressure Pipe</SelectItem>
+                        <SelectItem value="non_pressure">Non-Pressure Pipe</SelectItem>
                       </SelectContent>
                     </Select>
-                  )}
-                  <FormMessage />
-                </FormItem>
-              )} />
-            </div>
+                  </FormItem>
+                )} />
 
-            <div className="rounded-lg border border-blue-500/20 bg-blue-500/5 p-4 flex gap-3">
-              <Info className="w-4 h-4 text-blue-400 flex-shrink-0 mt-0.5" />
-              <div className="text-xs text-blue-300 space-y-1">
-                <p className="font-medium">Standard Requirements</p>
-                {pipeStandard === "astm_c76" && <p>ASTM C76 — Reinforced Concrete Culvert, Storm Drain and Sewer Pipe. Class III–V for structural loading; Class I–II for low-fill applications.</p>}
-                {pipeStandard === "astm_c361" && <p>ASTM C361 — Reinforced Concrete Low-Head Pressure Pipe. D-load ratings (50D–200D) specify the 3-edge bearing load at 0.01″ crack.</p>}
-                {pipeStandard === "en_1916" && <p>EN 1916 — Concrete pipes and fittings. Class defines the 3-edge bearing test load in kN/m. Cover per BS EN 1992.</p>}
-                {pipeStandard === "bs_5911" && <p>BS 5911 — Concrete pipes and ancillary concrete products. Class H/M/L defined by D-load (crushing load per unit length).</p>}
-                {pipeStandard === "as_4058" && <p>AS 4058 — Precast concrete pipes. Classes L1–H relate to characteristic crushing strength requirements.</p>}
-                {pipeStandard === "custom" && <p>Custom standard — specify all reinforcement parameters manually.</p>}
+                <FormField control={form.control} name="pipeStandard" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Standard</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger className="bg-background/50"><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="astm_c76">ASTM C76</SelectItem>
+                        <SelectItem value="astm_c361">ASTM C361</SelectItem>
+                        <SelectItem value="en_1916">EN 1916</SelectItem>
+                        <SelectItem value="bs_5911">BS 5911</SelectItem>
+                        <SelectItem value="as_4058">AS 4058</SelectItem>
+                        <SelectItem value="custom">Custom Standard</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+
+                <FormField control={form.control} name="pipeClass" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Pipe Class</FormLabel>
+                    {pipeStandard === "custom" ? (
+                      <FormControl><Input {...field} placeholder="Enter class" className="bg-background/50" /></FormControl>
+                    ) : (
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl><SelectTrigger className="bg-background/50"><SelectValue /></SelectTrigger></FormControl>
+                        <SelectContent>
+                          {availableClasses.map(c => (
+                            <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
+                    <FormMessage />
+                  </FormItem>
+                )} />
               </div>
-            </div>
-          </TabsContent>
 
-          {/* ──────────── GEOMETRY ──────────── */}
-          <TabsContent value="geometry" className="p-6 space-y-6">
-            <div className="flex items-center gap-4">
-              <span className="text-sm font-medium">Input Mode:</span>
-              <FormField control={form.control} name="geometryMode" render={({ field }) => (
-                <div className="flex gap-2">
-                  {[["id_od", "ID + OD"], ["id_wt", "ID + Wall Thickness"]].map(([v, l]) => (
-                    <button key={v} type="button"
-                      className={`px-3 py-1 rounded text-xs font-medium border transition-colors ${field.value === v ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
-                      onClick={() => field.onChange(v)}>
-                      {l}
-                    </button>
-                  ))}
+              <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 flex gap-4 mt-8 shadow-sm">
+                <div className="bg-primary/20 w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0">
+                  <Info className="w-4 h-4 text-primary" />
                 </div>
-              )} />
-            </div>
+                <div className="text-sm text-foreground space-y-1 mt-1">
+                  <p className="font-semibold tracking-tight text-primary">Standard Requirements</p>
+                  {pipeStandard === "astm_c76" && <p className="text-muted-foreground">ASTM C76 — Reinforced Concrete Culvert, Storm Drain and Sewer Pipe. Class III–V for structural loading; Class I–II for low-fill applications.</p>}
+                  {pipeStandard === "astm_c361" && <p className="text-muted-foreground">ASTM C361 — Reinforced Concrete Low-Head Pressure Pipe. D-load ratings (50D–200D) specify the 3-edge bearing load at 0.01″ crack.</p>}
+                  {pipeStandard === "en_1916" && <p className="text-muted-foreground">EN 1916 — Concrete pipes and fittings. Class defines the 3-edge bearing test load in kN/m. Cover per BS EN 1992.</p>}
+                  {pipeStandard === "bs_5911" && <p className="text-muted-foreground">BS 5911 — Concrete pipes and ancillary concrete products. Class H/M/L defined by D-load (crushing load per unit length).</p>}
+                  {pipeStandard === "as_4058" && <p className="text-muted-foreground">AS 4058 — Precast concrete pipes. Classes L1–H relate to characteristic crushing strength requirements.</p>}
+                  {pipeStandard === "custom" && <p className="text-muted-foreground">Custom standard — specify all reinforcement parameters manually.</p>}
+                </div>
+              </div>
+            </TabsContent>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-              <FormField control={form.control} name="internalDiameter" render={({ field }) => (
-                <FormItem><FormLabel>Internal Diameter (mm) *</FormLabel>
-                  <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-
-              {geometryMode === "id_od" ? (
-                <FormField control={form.control} name="externalDiameter" render={({ field }) => (
-                  <FormItem><FormLabel>External Diameter (mm) *</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+            {/* GEOMETRY */}
+            <TabsContent value="geometry" className="p-6 m-0 space-y-8 focus-visible:outline-none">
+              <div className="flex items-center gap-4 bg-muted/30 p-3 rounded-lg border border-border/50 inline-flex">
+                <span className="text-xs font-semibold text-muted-foreground uppercase">Input Mode:</span>
+                <FormField control={form.control} name="geometryMode" render={({ field }) => (
+                  <div className="flex gap-2">
+                    {[["id_od", "ID + OD"], ["id_wt", "ID + Wall Thickness"]].map(([v, l]) => (
+                      <button key={v} type="button"
+                        className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${field.value === v ? "bg-primary text-primary-foreground shadow-sm" : "bg-background border border-border text-muted-foreground hover:border-primary/50"}`}
+                        onClick={() => field.onChange(v)}>
+                        {l}
+                      </button>
+                    ))}
+                  </div>
                 )} />
-              ) : (
-                <FormField control={form.control} name="wallThickness" render={({ field }) => (
-                  <FormItem><FormLabel>Wall Thickness (mm) *</FormLabel>
-                    <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
-              )}
+              </div>
 
-              {geometryMode === "id_od" ? (
-                <div className="flex flex-col gap-1 justify-end">
-                  <span className="text-xs text-muted-foreground font-medium">Wall Thickness (calc)</span>
-                  <div className="h-9 flex items-center px-3 rounded border border-border bg-muted/30 text-sm font-mono">
-                    {WT > 0 ? `${WT} mm` : "—"}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                <FormField control={form.control} name="internalDiameter" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Internal Diameter (mm) *</FormLabel>
+                    <FormControl><Input type="number" {...field} className="bg-background/50 font-mono text-sm" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+
+                {geometryMode === "id_od" ? (
+                  <FormField control={form.control} name="externalDiameter" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">External Diameter (mm) *</FormLabel>
+                      <FormControl><Input type="number" {...field} className="bg-background/50 font-mono text-sm" /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                ) : (
+                  <FormField control={form.control} name="wallThickness" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Wall Thickness (mm) *</FormLabel>
+                      <FormControl><Input type="number" {...field} className="bg-background/50 font-mono text-sm" /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                )}
+
+                {geometryMode === "id_od" ? (
+                  <div className="flex flex-col gap-1.5 justify-end">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">Wall Thickness (calc)</span>
+                    <div className="h-10 flex items-center px-3 rounded-md border border-border/50 bg-muted/50 text-sm font-mono text-foreground">
+                      {WT > 0 ? `${WT} mm` : "—"}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5 justify-end">
+                    <span className="text-xs font-semibold text-muted-foreground uppercase">Ext. Diameter (calc)</span>
+                    <div className="h-10 flex items-center px-3 rounded-md border border-border/50 bg-muted/50 text-sm font-mono text-foreground">
+                      {OD > 0 ? `${OD} mm` : "—"}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1.5 justify-end">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase">Mean Diameter</span>
+                  <div className="h-10 flex items-center px-3 rounded-md border border-border/50 bg-muted/50 text-sm font-mono text-foreground">
+                    {midDia} mm
                   </div>
                 </div>
-              ) : (
-                <div className="flex flex-col gap-1 justify-end">
-                  <span className="text-xs text-muted-foreground font-medium">External Diameter (calc)</span>
-                  <div className="h-9 flex items-center px-3 rounded border border-border bg-muted/30 text-sm font-mono">
-                    {OD > 0 ? `${OD} mm` : "—"}
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+                <FormField control={form.control} name="effectiveLength" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Effective Length (mm) *</FormLabel>
+                    <FormControl><Input type="number" {...field} className="bg-background/50 font-mono text-sm" /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="overallLength" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Overall Length (mm)</FormLabel>
+                    <FormControl><Input type="number" {...field} className="bg-background/50 font-mono text-sm" /></FormControl>
+                  </FormItem>
+                )} />
+                <div className="flex flex-col gap-1.5 justify-end">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase">Cross-Section Area</span>
+                  <div className="h-10 flex items-center px-3 rounded-md border border-border/50 bg-muted/50 text-sm font-mono text-foreground">
+                    {concreteArea} m²
                   </div>
                 </div>
-              )}
-
-              <div className="flex flex-col gap-1 justify-end">
-                <span className="text-xs text-muted-foreground font-medium">Mean Diameter</span>
-                <div className="h-9 flex items-center px-3 rounded border border-border bg-muted/30 text-sm font-mono">
-                  {midDia} mm
-                </div>
               </div>
-            </div>
+            </TabsContent>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
-              <FormField control={form.control} name="effectiveLength" render={({ field }) => (
-                <FormItem><FormLabel>Effective Length (mm) *</FormLabel>
-                  <FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-              )} />
-              <FormField control={form.control} name="overallLength" render={({ field }) => (
-                <FormItem><FormLabel>Overall Length (mm)</FormLabel>
-                  <FormControl><Input type="number" {...field} /></FormControl></FormItem>
-              )} />
-              <div className="flex flex-col gap-1 justify-end">
-                <span className="text-xs text-muted-foreground font-medium">Cross-Section Area</span>
-                <div className="h-9 flex items-center px-3 rounded border border-border bg-muted/30 text-sm font-mono">
-                  {concreteArea} m²
-                </div>
+            {/* REINFORCEMENT */}
+            <TabsContent value="reinforcement" className="p-6 m-0 space-y-8 focus-visible:outline-none">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                 <FormField control={form.control} name="wallType" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Cage Arrangement</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger className="bg-background/50"><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="single_cage">Single Cage</SelectItem>
+                        <SelectItem value="double_cage">Double Cage</SelectItem>
+                        <SelectItem value="triple_cage">Triple Cage</SelectItem>
+                        <SelectItem value="solid_wall">Solid Wall (No Reinf.)</SelectItem>
+                        <SelectItem value="composite">Composite</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
               </div>
-            </div>
-          </TabsContent>
+              
+              {wallType !== "solid_wall" && (
+                <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+                  <div className="space-y-4 rounded-xl border border-border/60 bg-muted/10 p-5">
+                    <h4 className="font-semibold flex items-center text-foreground border-b border-border/50 pb-2">Primary Cage</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <FormField control={form.control} name="c1Cover" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Cover (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                      )} />
+                      <FormField control={form.control} name="c1CircumDia" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Circumferential Ø (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                      )} />
+                      <FormField control={form.control} name="c1CircumSpacing" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Spacing (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                      )} />
+                      <FormField control={form.control} name="c1LongDia" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Longitudinal Ø (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                      )} />
+                      <FormField control={form.control} name="c1LongQty" render={({ field }) => (
+                        <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Longitudinal Qty</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                      )} />
+                    </div>
+                  </div>
 
-          {/* ──────────── REINFORCEMENT ──────────── */}
-          <TabsContent value="reinforcement" className="p-6 space-y-6">
-            <FormField control={form.control} name="wallType" render={({ field }) => (
-              <FormItem><FormLabel>Wall / Cage Type</FormLabel>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {[
-                    ["single_cage",  "Single Cage"],
-                    ["double_cage",  "Double Cage"],
-                    ["triple_cage",  "Triple Cage"],
-                    ["solid_wall",   "Solid Wall"],
-                    ["composite",    "Composite"],
-                  ].map(([v, l]) => (
-                    <button key={v} type="button"
-                      className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors ${field.value === v ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
-                      onClick={() => field.onChange(v)}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-              </FormItem>
-            )} />
-
-            {wallType !== "solid_wall" && (
-              <div className="space-y-6">
-                {[1, ...(showCage2 ? [2] : []), ...(showCage3 ? [3] : [])].map(cage => (
-                  <CageSection key={cage} cage={cage} form={form} />
-                ))}
-              </div>
-            )}
-
-            {wallType === "solid_wall" && (
-              <div className="rounded-lg border border-border p-4 text-sm text-muted-foreground">
-                Solid wall (unreinforced) — no cage reinforcement required. Cover and concrete grade apply.
-              </div>
-            )}
-          </TabsContent>
-
-          {/* ──────────── DISTRIBUTION LAYOUT ──────────── */}
-          <TabsContent value="layout" className="p-6 space-y-6">
-            <FormField control={form.control} name="distributionLayout" render={({ field }) => (
-              <FormItem><FormLabel>Reinforcement Distribution Layout</FormLabel>
-                <div className="flex flex-wrap gap-2 mt-1">
-                  {[
-                    ["uniform",     "Uniform Distribution"],
-                    ["crown",       "Crown Reinforcement"],
-                    ["invert",      "Invert Reinforcement"],
-                    ["springline",  "Springline Reinforcement"],
-                    ["custom",      "Custom Distribution"],
-                  ].map(([v, l]) => (
-                    <button key={v} type="button"
-                      className={`px-3 py-1.5 rounded text-xs font-medium border transition-colors ${field.value === v ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50"}`}
-                      onClick={() => field.onChange(v)}>
-                      {l}
-                    </button>
-                  ))}
-                </div>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Uniform distribution places equal reinforcement around the full circumference. Zone-specific layouts concentrate reinforcement at critical cross-section locations per ASTM/EN load analysis.
-                </p>
-              </FormItem>
-            )} />
-
-            {showZones && (
-              <div className="space-y-4">
-                <p className="text-sm font-medium">Zone-Specific Reinforcement</p>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  {[
-                    ["crownExtraReinf",      "Crown",      "Top of pipe — highest compressive zone under earth/traffic loading"],
-                    ["springlineExtraReinf", "Springline", "90° from invert — maximum horizontal thrust zone"],
-                    ["invertExtraReinf",     "Invert",     "Bottom of pipe — tensile reinforcement for bedding reaction"],
-                  ].map(([name, label, desc]) => (
-                    <div key={name} className="border border-border rounded-lg p-4 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium">{label}</span>
-                        <FormField control={form.control} name={name as any} render={({ field }) => (
-                          <Switch checked={field.value ?? false} onCheckedChange={field.onChange} />
+                  {showCage2 && (
+                    <div className="space-y-4 rounded-xl border border-border/60 bg-muted/10 p-5">
+                      <h4 className="font-semibold flex items-center text-foreground border-b border-border/50 pb-2">Secondary Cage</h4>
+                      <div className="grid grid-cols-2 gap-4">
+                        <FormField control={form.control} name="c2Cover" render={({ field }) => (
+                          <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Cover (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                        )} />
+                        <FormField control={form.control} name="c2CircumDia" render={({ field }) => (
+                          <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Circumferential Ø (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                        )} />
+                        <FormField control={form.control} name="c2CircumSpacing" render={({ field }) => (
+                          <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Spacing (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                        )} />
+                        <FormField control={form.control} name="c2LongDia" render={({ field }) => (
+                          <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Longitudinal Ø (mm)</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
+                        )} />
+                        <FormField control={form.control} name="c2LongQty" render={({ field }) => (
+                          <FormItem><FormLabel className="text-[11px] text-muted-foreground uppercase">Longitudinal Qty</FormLabel><FormControl><Input type="number" {...field} className="h-8 font-mono text-xs" /></FormControl></FormItem>
                         )} />
                       </div>
-                      <p className="text-xs text-muted-foreground">{desc}</p>
                     </div>
-                  ))}
+                  )}
                 </div>
+              )}
+            </TabsContent>
+
+            {/* JOINT & LIFTING */}
+            <TabsContent value="joint" className="p-6 m-0 space-y-8 focus-visible:outline-none">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <FormField control={form.control} name="jointType" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Joint Type</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <FormControl><SelectTrigger className="bg-background/50"><SelectValue /></SelectTrigger></FormControl>
+                      <SelectContent>
+                        <SelectItem value="spigot_socket">Spigot & Socket</SelectItem>
+                        <SelectItem value="tongue_groove">Tongue & Groove</SelectItem>
+                        <SelectItem value="flush">Flush / Butt</SelectItem>
+                        <SelectItem value="rubber_ring">Rubber Ring Joint</SelectItem>
+                        <SelectItem value="custom">Custom Profile</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="liftPoints" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Lifting Points (Qty)</FormLabel>
+                    <FormControl><Input type="number" {...field} className="bg-background/50 font-mono text-sm" /></FormControl>
+                  </FormItem>
+                )} />
+                <FormField control={form.control} name="anchorType" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Anchor Type</FormLabel>
+                    <FormControl><Input {...field} className="bg-background/50" /></FormControl>
+                  </FormItem>
+                )} />
               </div>
-            )}
-          </TabsContent>
+            </TabsContent>
+          </Tabs>
+        </div>
 
-          {/* ──────────── JOINT DETAILS ──────────── */}
-          <TabsContent value="joint" className="p-6 space-y-6">
-            <FormField control={form.control} name="jointType" render={({ field }) => (
-              <FormItem><FormLabel>Joint Type</FormLabel>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-2">
-                  {[
-                    ["spigot_socket", "Spigot & Socket",   "Standard precast joint with elastomeric seal. Most common for gravity drainage."],
-                    ["tongue_groove", "Tongue & Groove",   "Tight mechanical interlock. Preferred for jacking and thrust-bore applications."],
-                    ["flush",         "Flush Joint",       "Flat butt joint. Used where internal access is required without protrusions."],
-                    ["rubber_ring",   "Rubber Ring Joint", "Flexible sealed joint. Accommodates differential settlement and thermal movement."],
-                    ["custom",        "Custom Joint",      "Proprietary or project-specific joint — specify in notes."],
-                  ].map(([v, l, desc]) => (
-                    <button key={v} type="button"
-                      className={`text-left p-4 rounded-lg border transition-colors ${field.value === v ? "border-primary bg-primary/5" : "border-border hover:border-primary/30"}`}
-                      onClick={() => field.onChange(v)}>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-sm font-medium">{l}</span>
-                        {field.value === v && <Badge className="text-xs" variant="default">Selected</Badge>}
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1">{desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </FormItem>
-            )} />
-          </TabsContent>
-
-          {/* ──────────── LIFTING ──────────── */}
-          <TabsContent value="lifting" className="p-6 space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <FormField control={form.control} name="liftPoints" render={({ field }) => (
-                <FormItem><FormLabel>Number of Lift Points</FormLabel>
-                  <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value ?? 2)}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="1">1 — Single-point (short pipe)</SelectItem>
-                      <SelectItem value="2">2 — Two-point (standard)</SelectItem>
-                      <SelectItem value="3">3 — Three-point (long pipe)</SelectItem>
-                      <SelectItem value="4">4 — Four-point (very heavy)</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )} />
-
-              <FormField control={form.control} name="anchorType" render={({ field }) => (
-                <FormItem><FormLabel>Anchor Type</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value ?? "ferrule"}>
-                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                    <SelectContent>
-                      <SelectItem value="ferrule">Ferrule Insert</SelectItem>
-                      <SelectItem value="ring_anchor">Ring Anchor</SelectItem>
-                      <SelectItem value="lifting_clutch">Lifting Clutch</SelectItem>
-                      <SelectItem value="sling_around">Sling Around</SelectItem>
-                      <SelectItem value="spreader_beam">Spreader Beam</SelectItem>
-                      <SelectItem value="custom">Custom</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </FormItem>
-              )} />
-
-              <FormField control={form.control} name="anchorCapacity" render={({ field }) => (
-                <FormItem><FormLabel>Anchor Safe Working Load (kN)</FormLabel>
-                  <FormControl><Input type="number" {...field} value={field.value ?? ""} /></FormControl>
-                </FormItem>
-              )} />
-            </div>
-
-            <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-4 flex gap-3">
-              <Info className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
-              <div className="text-xs text-amber-300 space-y-1">
-                <p className="font-medium">Lifting Design Notes</p>
-                <p>Lift load calculations are generated automatically from element weight, lift point geometry, and sling angle. Safety factor of 2.0 applied per BS EN 13155. Verify anchor SWL against computed load per lift point.</p>
-              </div>
-            </div>
-          </TabsContent>
-        </Tabs>
-
-        {/* ── Footer ── */}
-        <div className="flex justify-between p-6 border-t border-border">
-          <Button type="button" variant="outline" onClick={onBack}>Back</Button>
-          <Button type="submit" disabled={isPending} className="min-w-[140px]">
+        {/* Footer actions */}
+        <div className="flex justify-between items-center p-6 border-t border-border/50 bg-background/50 shrink-0">
+          <Button type="button" variant="outline" onClick={onBack} className="shadow-sm">
+            Cancel
+          </Button>
+          <Button type="submit" disabled={isPending} className="shadow-sm min-w-[140px]">
             {isPending ? pendingLabel : submitLabel}
           </Button>
         </div>
       </form>
     </Form>
-  );
-}
-
-// ─── Cage sub-section ────────────────────────────────────────────────────────
-function CageSection({ cage, form }: { cage: number; form: ReturnType<typeof useForm<PipeFormValues>> }) {
-  const prefix = `c${cage}` as "c1" | "c2" | "c3";
-  const labels = ["Outer Cage", "Inner Cage", "Middle Cage"];
-  const label = cage === 1 ? labels[0] : cage === 2 ? labels[1] : labels[2];
-
-  return (
-    <div className="rounded-lg border border-border p-4 space-y-4">
-      <div className="flex items-center gap-3">
-        <span className="text-sm font-semibold">{label}</span>
-        <Separator className="flex-1" />
-      </div>
-
-      <div className="space-y-4">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">Circumferential Reinforcement</p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <FormField control={form.control} name={`${prefix}CircumDia` as any} render={({ field }) => (
-              <FormItem><FormLabel>Bar Dia (mm)</FormLabel>
-                <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value ?? 12)}>
-                  <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    {[6, 8, 10, 12, 16, 20, 25].map(d => (
-                      <SelectItem key={d} value={String(d)}>T{d}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
-            <FormField control={form.control} name={`${prefix}CircumLayers` as any} render={({ field }) => (
-              <FormItem><FormLabel>No. of Layers</FormLabel>
-                <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value ?? 1)}>
-                  <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    <SelectItem value="1">1 Layer</SelectItem>
-                    <SelectItem value="2">2 Layers</SelectItem>
-                    <SelectItem value="3">3 Layers</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
-            <FormField control={form.control} name={`${prefix}CircumSpacing` as any} render={({ field }) => (
-              <FormItem><FormLabel>Spacing (mm)</FormLabel>
-                <FormControl><Input type="number" {...field} value={field.value ?? ""} /></FormControl>
-              </FormItem>
-            )} />
-            <FormField control={form.control} name={`${prefix}Cover` as any} render={({ field }) => (
-              <FormItem><FormLabel>Cover (mm)</FormLabel>
-                <FormControl><Input type="number" {...field} value={field.value ?? ""} /></FormControl>
-              </FormItem>
-            )} />
-          </div>
-        </div>
-
-        <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide mb-3">Longitudinal Reinforcement</p>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <FormField control={form.control} name={`${prefix}LongDia` as any} render={({ field }) => (
-              <FormItem><FormLabel>Bar Dia (mm)</FormLabel>
-                <Select onValueChange={(v) => field.onChange(Number(v))} value={String(field.value ?? 12)}>
-                  <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    {[6, 8, 10, 12, 16, 20, 25].map(d => (
-                      <SelectItem key={d} value={String(d)}>T{d}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
-            <FormField control={form.control} name={`${prefix}LongQty` as any} render={({ field }) => (
-              <FormItem><FormLabel>Quantity</FormLabel>
-                <FormControl><Input type="number" {...field} value={field.value ?? ""} /></FormControl>
-              </FormItem>
-            )} />
-            <FormField control={form.control} name={`${prefix}LongDistMethod` as any} render={({ field }) => (
-              <FormItem><FormLabel>Distribution Method</FormLabel>
-                <Select onValueChange={field.onChange} value={field.value ?? "uniform"}>
-                  <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                  <SelectContent>
-                    <SelectItem value="uniform">Uniform</SelectItem>
-                    <SelectItem value="crown_heavy">Crown-Heavy</SelectItem>
-                    <SelectItem value="invert_heavy">Invert-Heavy</SelectItem>
-                    <SelectItem value="custom">Custom</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormItem>
-            )} />
-          </div>
-        </div>
-      </div>
-    </div>
   );
 }

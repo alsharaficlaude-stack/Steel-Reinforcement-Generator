@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Layers, Cuboid, Settings2, ShieldCheck, Ruler } from "lucide-react";
 
 export const geometrySchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -189,9 +190,7 @@ export default function GenericElementForm({
   const openingFields = useFieldArray({ control: form.control, name: "dimensions.openings" });
   const openingCount = form.watch("dimensions.openingCount");
 
-  // Keep the per-opening rows in step with the requested opening count. New rows
-  // inherit the previous row's diameter (or the legacy single diameter) so users
-  // only adjust the ones that differ.
+  // Keep the per-opening rows in step with the requested opening count.
   useEffect(() => {
     if (!supportsOpenings) return;
     const target = Math.max(0, Math.min(20, Math.floor(Number(openingCount) || 0)));
@@ -202,16 +201,11 @@ export default function GenericElementForm({
       const legacyElev = form.getValues("dimensions.openingElevation");
       const legacyNibW = form.getValues("dimensions.shearNibWidth");
       const legacyNibH = form.getValues("dimensions.shearNibHeight");
-      const lastDia =
-        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.diameter`) : legacyDia;
-      const lastElev =
-        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.elevation`) : legacyElev;
-      const lastNibW =
-        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibWidth`) : legacyNibW;
-      const lastNibH =
-        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibHeight`) : legacyNibH;
-      const lastAngle =
-        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.angle`) : undefined;
+      const lastDia = current > 0 ? form.getValues(`dimensions.openings.${current - 1}.diameter`) : legacyDia;
+      const lastElev = current > 0 ? form.getValues(`dimensions.openings.${current - 1}.elevation`) : legacyElev;
+      const lastNibW = current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibWidth`) : legacyNibW;
+      const lastNibH = current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibHeight`) : legacyNibH;
+      const lastAngle = current > 0 ? form.getValues(`dimensions.openings.${current - 1}.angle`) : undefined;
       for (let i = current; i < target; i++) {
         openingFields.append({
           diameter: lastDia ?? undefined,
@@ -228,110 +222,124 @@ export default function GenericElementForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Element Name *</FormLabel>
-                <FormControl>
-                  <Input {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="drawingNumber"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Drawing Number</FormLabel>
-                <FormControl>
-                  <Input {...field} value={field.value ?? ""} />
-                </FormControl>
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="concreteGrade"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Concrete Grade</FormLabel>
-                <FormControl>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CONCRETE_GRADES.map((g) => (
-                        <SelectItem key={g} value={g}>
-                          {g}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="cover"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Cover (mm)</FormLabel>
-                <FormControl>
-                  <Input type="number" {...field} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        </div>
-
-        <h3 className="text-sm font-medium pt-4 border-t border-border text-muted-foreground uppercase tracking-wide">
-          Dimensions (mm)
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {getRelevantFields(elementType).map((key) => (
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+        
+        {/* Basic Information */}
+        <div className="space-y-4">
+          <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground border-b border-border/50 pb-2">
+            <Settings2 className="w-4 h-4 text-primary" /> Basic Information
+          </h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
             <FormField
-              key={key}
               control={form.control}
-              name={`dimensions.${key}` as `dimensions.length`}
-              render={({ field: f }) => (
-                <FormItem>
-                  <FormLabel>{fieldLabel(key)}</FormLabel>
+              name="name"
+              render={({ field }) => (
+                <FormItem className="lg:col-span-2">
+                  <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Element Name *</FormLabel>
                   <FormControl>
-                    <Input type="number" {...f} value={f.value ?? ""} />
+                    <Input {...field} className="bg-background/50 focus-visible:ring-primary/50" />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
               )}
             />
-          ))}
+            <FormField
+              control={form.control}
+              name="drawingNumber"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Drawing No.</FormLabel>
+                  <FormControl>
+                    <Input {...field} value={field.value ?? ""} className="bg-background/50 font-mono text-sm focus-visible:ring-primary/50" />
+                  </FormControl>
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="concreteGrade"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Concrete Grade</FormLabel>
+                  <FormControl>
+                    <Select onValueChange={field.onChange} value={field.value}>
+                      <SelectTrigger className="bg-background/50 font-mono text-sm focus-visible:ring-primary/50">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {CONCRETE_GRADES.map((g) => (
+                          <SelectItem key={g} value={g}>
+                            {g}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="cover"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Cover (mm)</FormLabel>
+                  <FormControl>
+                    <Input type="number" {...field} className="bg-background/50 font-mono text-sm focus-visible:ring-primary/50" />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          </div>
         </div>
 
+        {/* Geometry */}
+        <div className="space-y-4">
+          <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground border-b border-border/50 pb-2">
+            <Cuboid className="w-4 h-4 text-primary" /> Dimensions (mm)
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
+            {getRelevantFields(elementType).map((key) => (
+              <FormField
+                key={key}
+                control={form.control}
+                name={`dimensions.${key}` as `dimensions.length`}
+                render={({ field: f }) => (
+                  <FormItem>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">{fieldLabel(key)}</FormLabel>
+                    <FormControl>
+                      <Input type="number" {...f} value={f.value ?? ""} className="bg-background/50 font-mono text-sm focus-visible:ring-primary/50" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Openings */}
         {supportsOpenings && openingFields.fields.length > 0 && (
-          <>
-            <h3 className="text-sm font-medium pt-4 border-t border-border text-muted-foreground uppercase tracking-wide">
-              Pipe Openings (per opening)
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground border-b border-border/50 pb-2">
+              <Layers className="w-4 h-4 text-primary" /> Pipe Openings Configuration
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
               {openingFields.fields.map((row, i) => (
-                <div key={row.id} className="grid grid-cols-2 gap-4 rounded-md border border-border p-3">
+                <div key={row.id} className="relative grid grid-cols-2 sm:grid-cols-3 gap-4 rounded-xl border border-border/60 bg-muted/10 p-5 pt-7">
+                  <div className="absolute top-0 left-0 bg-border/60 text-muted-foreground text-[10px] font-bold px-2 py-0.5 rounded-br-lg rounded-tl-xl uppercase tracking-wider">
+                    Opening {i + 1}
+                  </div>
                   <FormField
                     control={form.control}
                     name={`dimensions.openings.${i}.diameter`}
                     render={({ field: f }) => (
                       <FormItem>
-                        <FormLabel>{`Opening ${i + 1} Ø (mm)`}</FormLabel>
+                        <FormLabel className="text-[11px] text-muted-foreground uppercase">Diameter (mm)</FormLabel>
                         <FormControl>
-                          <Input type="number" {...f} value={f.value ?? ""} />
+                          <Input type="number" {...f} value={f.value ?? ""} className="h-8 font-mono text-xs" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -342,9 +350,9 @@ export default function GenericElementForm({
                     name={`dimensions.openings.${i}.elevation`}
                     render={({ field: f }) => (
                       <FormItem>
-                        <FormLabel>Elevation (mm)</FormLabel>
+                        <FormLabel className="text-[11px] text-muted-foreground uppercase">Elevation (mm)</FormLabel>
                         <FormControl>
-                          <Input type="number" {...f} value={f.value ?? ""} />
+                          <Input type="number" {...f} value={f.value ?? ""} className="h-8 font-mono text-xs" />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -355,11 +363,10 @@ export default function GenericElementForm({
                     name={`dimensions.openings.${i}.angle`}
                     render={({ field: f }) => (
                       <FormItem>
-                        <FormLabel>Plan Angle (°)</FormLabel>
+                        <FormLabel className="text-[11px] text-muted-foreground uppercase">Plan Angle (°)</FormLabel>
                         <FormControl>
-                          <Input type="number" {...f} value={f.value ?? ""} placeholder="auto" />
+                          <Input type="number" {...f} value={f.value ?? ""} placeholder="Auto" className="h-8 font-mono text-xs" />
                         </FormControl>
-                        <FormDescription>Bearing around the chamber; sets the angle between pipes. Blank = evenly spaced.</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -371,11 +378,10 @@ export default function GenericElementForm({
                         name={`dimensions.openings.${i}.nibWidth`}
                         render={({ field: f }) => (
                           <FormItem>
-                            <FormLabel>Shear Nib Width (mm)</FormLabel>
+                            <FormLabel className="text-[11px] text-muted-foreground uppercase">Nib Width</FormLabel>
                             <FormControl>
-                              <Input type="number" {...f} value={f.value ?? ""} placeholder="0 = none" />
+                              <Input type="number" {...f} value={f.value ?? ""} placeholder="0" className="h-8 font-mono text-xs" />
                             </FormControl>
-                            <FormDescription>Overall block width (horizontal) around the pipe.</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -385,11 +391,10 @@ export default function GenericElementForm({
                         name={`dimensions.openings.${i}.nibHeight`}
                         render={({ field: f }) => (
                           <FormItem>
-                            <FormLabel>Shear Nib Height (mm)</FormLabel>
+                            <FormLabel className="text-[11px] text-muted-foreground uppercase">Nib Height</FormLabel>
                             <FormControl>
-                              <Input type="number" {...f} value={f.value ?? ""} placeholder="0 = none" />
+                              <Input type="number" {...f} value={f.value ?? ""} placeholder="0" className="h-8 font-mono text-xs" />
                             </FormControl>
-                            <FormDescription>Overall block height (vertical) around the pipe.</FormDescription>
                             <FormMessage />
                           </FormItem>
                         )}
@@ -399,24 +404,26 @@ export default function GenericElementForm({
                 </div>
               ))}
             </div>
-          </>
+          </div>
         )}
 
+        {/* Reinforcement Overrides */}
         {getReinforcementFields(elementType).length > 0 && (
-          <>
-            <h3 className="text-sm font-medium pt-4 border-t border-border text-muted-foreground uppercase tracking-wide">
-              Reinforcement Rules (optional — blank = auto per BS8666)
+          <div className="space-y-4">
+            <h3 className="text-sm font-semibold flex items-center gap-2 text-foreground border-b border-border/50 pb-2">
+              <ShieldCheck className="w-4 h-4 text-primary" /> Reinforcement Overrides
+              <span className="text-xs font-normal text-muted-foreground ml-2">(Optional — blank defaults to BS8666)</span>
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-5">
               <FormField
                 control={form.control}
                 name="dimensions.steelGrade"
                 render={({ field: f }) => (
                   <FormItem>
-                    <FormLabel>Steel Grade</FormLabel>
+                    <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">Steel Grade</FormLabel>
                     <FormControl>
                       <Select onValueChange={f.onChange} value={f.value ?? STEEL_GRADES[1]}>
-                        <SelectTrigger>
+                        <SelectTrigger className="bg-background/50 font-mono text-sm focus-visible:ring-primary/50">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -439,9 +446,9 @@ export default function GenericElementForm({
                   name={`dimensions.${key}` as `dimensions.length`}
                   render={({ field: f }) => (
                     <FormItem>
-                      <FormLabel>{fieldLabel(key)}</FormLabel>
+                      <FormLabel className="text-xs font-semibold text-muted-foreground uppercase">{fieldLabel(key)}</FormLabel>
                       <FormControl>
-                        <Input type="number" {...f} value={f.value ?? ""} />
+                        <Input type="number" {...f} value={f.value ?? ""} className="bg-background/50 font-mono text-sm focus-visible:ring-primary/50" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -449,14 +456,14 @@ export default function GenericElementForm({
                 />
               ))}
             </div>
-          </>
+          </div>
         )}
 
-        <div className="flex justify-between pt-6 border-t border-border">
-          <Button type="button" variant="outline" onClick={onBack}>
-            Back
+        <div className="flex justify-between pt-6 border-t border-border/50 mt-8">
+          <Button type="button" variant="outline" onClick={onBack} className="shadow-sm">
+            Cancel
           </Button>
-          <Button type="submit" disabled={isPending}>
+          <Button type="submit" disabled={isPending} className="shadow-sm min-w-[140px]">
             {isPending ? pendingLabel : submitLabel}
           </Button>
         </div>

@@ -3,9 +3,10 @@ import { useLocation, useParams } from "wouter";
 import { useCreateElement, useCreateStandaloneElement, useGetSettings, getGetSettingsQueryKey, ElementInputElementType } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ArrowLeft, Check, ChevronRight } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Boxes } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
 import PipeElementForm from "@/components/elements/pipe-element-form";
 import GenericElementForm, { type GeometryValues } from "@/components/elements/generic-element-form";
 
@@ -104,8 +105,26 @@ export default function ElementNew() {
     }
   };
 
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: { staggerChildren: 0.05 }
+    }
+  };
+
+  const itemVariants = {
+    hidden: { opacity: 0, y: 15 },
+    show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } }
+  };
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-16">
+    <motion.div 
+      className="max-w-5xl mx-auto space-y-6 pb-16"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
       {/* Header */}
       <div className="flex items-center space-x-4 mb-8">
         <Button variant="ghost" size="icon"
@@ -113,39 +132,60 @@ export default function ElementNew() {
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">New Precast Element</h1>
-          <p className="text-muted-foreground mt-1">Configure element properties and geometry.</p>
+          <h1 className="text-3xl font-semibold tracking-tight text-foreground flex items-center">
+            <Boxes className="w-8 h-8 mr-3 text-primary opacity-80" />
+            New Precast Element
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm">Configure element properties and geometry.</p>
         </div>
       </div>
 
       {/* Step indicator */}
-      <div className="flex items-center mb-8">
-        <div className={cn("flex items-center justify-center w-8 h-8 rounded-full border-2 font-bold text-sm",
-          step >= 1 ? "border-primary bg-primary text-primary-foreground" : "border-muted text-muted-foreground")}>1</div>
-        <div className={cn("flex-1 h-1 mx-4", step >= 2 ? "bg-primary" : "bg-muted")} />
-        <div className={cn("flex items-center justify-center w-8 h-8 rounded-full border-2 font-bold text-sm",
-          step >= 2 ? "border-primary bg-primary text-primary-foreground" : "border-muted text-muted-foreground")}>2</div>
+      <div className="flex items-center mb-8 bg-card/40 backdrop-blur-sm border border-border/50 p-4 rounded-xl shadow-sm">
+        <div className={cn("flex items-center justify-center w-8 h-8 rounded-full border font-bold text-sm transition-all duration-300",
+          step >= 1 ? "border-primary bg-primary text-primary-foreground shadow-[0_0_12px_rgba(var(--primary),0.4)]" : "border-muted text-muted-foreground")}>1</div>
+        <div className="flex-1 h-[2px] mx-4 relative overflow-hidden bg-muted/50 rounded-full">
+          <motion.div 
+            className="absolute top-0 left-0 bottom-0 bg-primary"
+            initial={{ width: step >= 2 ? "100%" : "0%" }}
+            animate={{ width: step >= 2 ? "100%" : "0%" }}
+            transition={{ duration: 0.4 }}
+          />
+        </div>
+        <div className={cn("flex items-center justify-center w-8 h-8 rounded-full border font-bold text-sm transition-all duration-300",
+          step >= 2 ? "border-primary bg-primary text-primary-foreground shadow-[0_0_12px_rgba(var(--primary),0.4)]" : "border-muted/50 bg-muted/20 text-muted-foreground")}>2</div>
       </div>
 
       {/* ── Step 1: Type selection ── */}
       {step === 1 && (
-        <div className="space-y-8 animate-in fade-in slide-in-from-right-4 duration-300">
+        <motion.div 
+          className="space-y-8"
+          variants={containerVariants}
+          initial="hidden"
+          animate="show"
+        >
           {GROUPS.map(group => (
-            <div key={group}>
-              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{group}</h3>
-              <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-3">
+            <motion.div key={group} variants={itemVariants}>
+              <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-4 border-b border-border/30 pb-2">{group}</h3>
+              <div className="grid grid-cols-3 md:grid-cols-5 lg:grid-cols-6 gap-4">
                 {ELEMENT_TYPES.filter(t => t.group === group).map(type => (
                   <Card key={type.id}
-                    className={cn("cursor-pointer transition-all hover:border-primary/50",
-                      selectedType === type.id ? "border-primary bg-primary/5 shadow-md" : "border-border bg-card")}
+                    className={cn("cursor-pointer transition-all duration-200 overflow-hidden relative group shadow-sm",
+                      selectedType === type.id 
+                        ? "border-primary bg-primary/5 shadow-md shadow-primary/10 ring-1 ring-primary/20" 
+                        : "border-border/50 bg-card/40 backdrop-blur-sm hover:border-primary/40 hover:bg-card")}
                     onClick={() => setSelectedType(type.id)}>
-                    <CardContent className="p-3 flex flex-col items-center justify-center text-center gap-2 h-24 relative">
+                    <CardContent className="p-4 flex flex-col items-center justify-center text-center gap-3 h-28 relative z-10">
                       {selectedType === type.id && (
-                        <div className="absolute top-2 right-2 text-primary">
-                          <Check className="w-3.5 h-3.5" />
-                        </div>
+                        <motion.div 
+                          initial={{ scale: 0, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          className="absolute top-2 right-2 text-primary"
+                        >
+                          <Check className="w-4 h-4" />
+                        </motion.div>
                       )}
-                      <span className={cn("text-2xl", selectedType === type.id ? "opacity-100" : "opacity-50")}>
+                      <span className={cn("text-3xl font-light", selectedType === type.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground transition-colors")}>
                         {type.icon}
                       </span>
                       <span className="text-xs font-medium leading-tight">{type.label}</span>
@@ -153,31 +193,35 @@ export default function ElementNew() {
                   </Card>
                 ))}
               </div>
-            </div>
+            </motion.div>
           ))}
 
-          <div className="flex justify-end pt-4 border-t border-border">
-            <Button disabled={!selectedType} onClick={() => setStep(2)} className="gap-2">
+          <motion.div variants={itemVariants} className="flex justify-end pt-6 border-t border-border/30">
+            <Button disabled={!selectedType} onClick={() => setStep(2)} className="gap-2 px-8">
               Continue <ChevronRight className="w-4 h-4" />
             </Button>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
 
       {/* ── Step 2: Configuration ── */}
       {step === 2 && selectedType && (
-        <div className="animate-in fade-in slide-in-from-right-4 duration-300">
+        <motion.div 
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 24 }}
+        >
           {/* Pipe / Jacking Pipe — rich form */}
           {isPipeType ? (
-            <Card>
-              <CardHeader className="pb-0">
-                <CardTitle className="flex items-center gap-3">
-                  {selectedType === "jacking_pipe" ? "Jacking Pipe" : "Reinforced Concrete Pipe"}
-                  <span className="text-xs font-normal text-muted-foreground bg-muted px-2 py-0.5 rounded">
+            <Card className="bg-card/40 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden">
+              <CardHeader className="pb-0 border-b border-border/30 bg-muted/10">
+                <CardTitle className="flex items-center gap-3 text-lg">
+                  {selectedType === "jacking_pipe" ? "Jacking Pipe Specification" : "Reinforced Concrete Pipe Specification"}
+                  <span className="text-[10px] font-mono font-medium uppercase tracking-wider text-muted-foreground bg-background border border-border/50 px-2 py-0.5 rounded-sm">
                     {selectedType === "jacking_pipe" ? "Micro-tunnelling / Thrust-bore" : "Gravity Drainage"}
                   </span>
                 </CardTitle>
-                <CardDescription>
+                <CardDescription className="pb-4">
                   Complete pipe specification — classification, geometry, cage reinforcement, joint and lifting details.
                 </CardDescription>
               </CardHeader>
@@ -191,14 +235,14 @@ export default function ElementNew() {
             </Card>
           ) : (
             /* All other element types — generic form */
-            <Card>
-              <CardHeader>
-                <CardTitle>Element Geometry</CardTitle>
+            <Card className="bg-card/40 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden">
+              <CardHeader className="border-b border-border/30 bg-muted/10">
+                <CardTitle className="text-lg">Element Geometry</CardTitle>
                 <CardDescription>
-                  Enter parameters for {selectedType.replace(/_/g, " ")}
+                  Enter structural parameters for {selectedType.replace(/_/g, " ")}
                 </CardDescription>
               </CardHeader>
-              <CardContent>
+              <CardContent className="pt-6">
                 <GenericElementForm
                   elementType={selectedType}
                   values={genericValues}
@@ -209,8 +253,8 @@ export default function ElementNew() {
               </CardContent>
             </Card>
           )}
-        </div>
+        </motion.div>
       )}
-    </div>
+    </motion.div>
   );
 }

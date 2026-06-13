@@ -9,9 +9,11 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage, FormDes
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Truck } from "lucide-react";
+import { ArrowLeft, Truck, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
+import { motion } from "framer-motion";
+import { useState } from "react";
 
 const PRESETS = [
   { label: "Standard Flatbed", length: 12.3, width: 2.4, deck: 1.1, payload: 28, axles: 3, maxH: 4.5, maxW: 2.55 },
@@ -41,6 +43,7 @@ export default function NewTransportPlan() {
   const createPlan = useCreateTransportPlan();
   const [, navigate] = useLocation();
   const { toast } = useToast();
+  const [activePreset, setActivePreset] = useState<string | null>(null);
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -61,6 +64,7 @@ export default function NewTransportPlan() {
   });
 
   const applyPreset = (p: typeof PRESETS[0]) => {
+    setActivePreset(p.label);
     form.setValue("trailerLength", p.length);
     form.setValue("trailerWidth", p.width);
     form.setValue("deckHeight", p.deck);
@@ -68,7 +72,7 @@ export default function NewTransportPlan() {
     form.setValue("numAxles", p.axles);
     form.setValue("maxTransportHeight", p.maxH);
     form.setValue("maxTransportWidth", p.maxW);
-    if (!form.getValues("trailerName")) form.setValue("trailerName", p.label);
+    form.setValue("trailerName", p.label);
   };
 
   const onSubmit = (values: FormValues) => {
@@ -92,70 +96,82 @@ export default function NewTransportPlan() {
       },
     }, {
       onSuccess: (plan) => {
-        toast({ title: "Transport plan created" });
+        toast({ title: "Transport plan created", description: "Opening 3D viewer..." });
         navigate(`/transport/${plan.id}`);
       },
       onError: () => toast({ title: "Error", description: "Failed to create plan", variant: "destructive" }),
     });
   };
 
+  const itemVariants = {
+    hidden: { opacity: 0, y: 15 },
+    show: { opacity: 1, y: 0, transition: { type: "spring" as const, stiffness: 300, damping: 24 } }
+  };
+
   return (
-    <div className="max-w-2xl mx-auto space-y-8">
-      <div className="flex items-center gap-4">
+    <motion.div 
+      className="max-w-3xl mx-auto space-y-6 pb-10"
+      initial="hidden"
+      animate="show"
+      variants={itemVariants}
+    >
+      <div className="flex items-center space-x-4 mb-4">
         <Link href="/transport">
-          <Button variant="ghost" size="icon">
-            <ArrowLeft className="w-5 h-5" />
+          <Button variant="ghost" size="icon" className="hover:bg-accent/50 transition-colors">
+            <ArrowLeft className="w-4 h-4" />
           </Button>
         </Link>
         <div>
-          <h1 className="text-2xl font-bold flex items-center gap-2">
-            <Truck className="w-6 h-6 text-primary" />
+          <h1 className="text-3xl font-bold tracking-tight text-foreground flex items-center">
+            <Truck className="w-7 h-7 mr-3 text-primary opacity-80" />
             New Transport Plan
           </h1>
-          <p className="text-muted-foreground text-sm">Configure your trailer and create a loading plan</p>
+          <p className="text-muted-foreground mt-1 text-sm">Configure your trailer geometry and metadata.</p>
         </div>
       </div>
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Plan Details</CardTitle>
+          <Card className="bg-card/40 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden relative">
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-primary to-primary/20"></div>
+            <CardHeader className="border-b border-border/30 pb-4">
+              <CardTitle className="text-lg">Plan Details</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4">
+            <CardContent className="pt-6 space-y-5">
               <FormField control={form.control} name="name" render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Plan Name *</FormLabel>
-                  <FormControl><Input placeholder="e.g. Delivery Load #1 — Site A" {...field} /></FormControl>
+                  <FormLabel>Plan Name <span className="text-destructive">*</span></FormLabel>
+                  <FormControl><Input placeholder="e.g. Delivery Load #1 — Site A" className="bg-background/50 focus-visible:ring-1 focus-visible:border-border" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
               <FormField control={form.control} name="notes" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Notes</FormLabel>
-                  <FormControl><Textarea placeholder="Delivery instructions, route notes, special requirements…" rows={2} {...field} /></FormControl>
+                  <FormControl><Textarea placeholder="Delivery instructions, route notes, special requirements…" rows={3} className="bg-background/50 focus-visible:ring-1 focus-visible:border-border resize-none" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
             </CardContent>
           </Card>
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Trailer Configuration</CardTitle>
-              <CardDescription>Select a preset or enter custom dimensions</CardDescription>
+          <Card className="bg-card/40 backdrop-blur-sm border-border/50 shadow-sm">
+            <CardHeader className="border-b border-border/30 pb-4">
+              <CardTitle className="text-lg">Trailer Configuration</CardTitle>
+              <CardDescription>Select a standard layout or define custom geometry.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-5">
+            <CardContent className="pt-6 space-y-6">
               <div>
-                <p className="text-sm font-medium mb-2 text-muted-foreground">Quick Presets</p>
+                <p className="text-sm font-medium mb-3 text-foreground">Quick Presets</p>
                 <div className="flex flex-wrap gap-2">
                   {PRESETS.map((p) => (
                     <Badge
                       key={p.label}
-                      variant="outline"
-                      className="cursor-pointer hover:bg-primary/10 hover:border-primary transition-colors px-3 py-1.5 text-xs"
+                      variant={activePreset === p.label ? "default" : "outline"}
+                      className={`cursor-pointer transition-colors px-3 py-1.5 text-xs ${activePreset === p.label ? "" : "hover:bg-primary/10 hover:border-primary bg-background/50"}`}
                       onClick={() => applyPreset(p)}
                     >
+                      {activePreset === p.label && <Check className="w-3 h-3 mr-1.5" />}
                       {p.label}
                     </Badge>
                   ))}
@@ -165,81 +181,81 @@ export default function NewTransportPlan() {
               <FormField control={form.control} name="trailerName" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Trailer Description</FormLabel>
-                  <FormControl><Input placeholder="e.g. Standard Flatbed — XYZ Transport" {...field} /></FormControl>
+                  <FormControl><Input placeholder="e.g. Standard Flatbed — XYZ Transport" className="bg-background/50 focus-visible:ring-1 focus-visible:border-border" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />
 
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-5">
                 <FormField control={form.control} name="trailerLength" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Deck Length (m)</FormLabel>
-                    <FormControl><Input type="number" step="0.1" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="0.1" className="font-mono bg-background/50" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="trailerWidth" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Deck Width (m)</FormLabel>
-                    <FormControl><Input type="number" step="0.05" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="0.05" className="font-mono bg-background/50" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="deckHeight" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Deck Height (m)</FormLabel>
-                    <FormControl><Input type="number" step="0.05" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="0.05" className="font-mono bg-background/50" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="maxPayload" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Max Payload (t)</FormLabel>
-                    <FormControl><Input type="number" step="0.5" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="0.5" className="font-mono bg-background/50" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="numAxles" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Number of Axles</FormLabel>
-                    <FormControl><Input type="number" step="1" {...field} /></FormControl>
+                    <FormControl><Input type="number" step="1" className="font-mono bg-background/50" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
               </div>
 
-              <div className="border-t pt-4">
-                <p className="text-sm font-medium mb-3 text-muted-foreground">Overhang & Limits</p>
-                <div className="grid grid-cols-2 gap-4">
+              <div className="border-t border-border/40 pt-5">
+                <p className="text-sm font-medium mb-4 text-foreground">Overhang & Limits</p>
+                <div className="grid grid-cols-2 gap-5">
                   <FormField control={form.control} name="frontOverhang" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Front Overhang (m)</FormLabel>
-                      <FormControl><Input type="number" step="0.1" {...field} /></FormControl>
-                      <FormDescription className="text-xs">Allowable overhang beyond front axle</FormDescription>
+                      <FormControl><Input type="number" step="0.1" className="font-mono bg-background/50" {...field} /></FormControl>
+                      <FormDescription className="text-[10px] opacity-70">Beyond front axle</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="rearOverhang" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Rear Overhang (m)</FormLabel>
-                      <FormControl><Input type="number" step="0.1" {...field} /></FormControl>
-                      <FormDescription className="text-xs">Allowable overhang beyond rear axle</FormDescription>
+                      <FormControl><Input type="number" step="0.1" className="font-mono bg-background/50" {...field} /></FormControl>
+                      <FormDescription className="text-[10px] opacity-70">Beyond rear axle</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="maxTransportHeight" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Max Height (m)</FormLabel>
-                      <FormControl><Input type="number" step="0.1" {...field} /></FormControl>
-                      <FormDescription className="text-xs">Deck + load combined</FormDescription>
+                      <FormControl><Input type="number" step="0.1" className="font-mono bg-background/50" {...field} /></FormControl>
+                      <FormDescription className="text-[10px] opacity-70">Deck + load combined</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )} />
                   <FormField control={form.control} name="maxTransportWidth" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Max Width (m)</FormLabel>
-                      <FormControl><Input type="number" step="0.05" {...field} /></FormControl>
-                      <FormDescription className="text-xs">Road transport limit</FormDescription>
+                      <FormControl><Input type="number" step="0.05" className="font-mono bg-background/50" {...field} /></FormControl>
+                      <FormDescription className="text-[10px] opacity-70">Road transport limit</FormDescription>
                       <FormMessage />
                     </FormItem>
                   )} />
@@ -248,16 +264,16 @@ export default function NewTransportPlan() {
             </CardContent>
           </Card>
 
-          <div className="flex justify-end gap-3">
+          <div className="flex justify-end gap-3 pt-2">
             <Link href="/transport">
-              <Button variant="outline" type="button">Cancel</Button>
+              <Button variant="outline" type="button" className="bg-background/50">Cancel</Button>
             </Link>
-            <Button type="submit" disabled={createPlan.isPending}>
+            <Button type="submit" disabled={createPlan.isPending} className="font-medium">
               {createPlan.isPending ? "Creating…" : "Create Plan & Open Viewer"}
             </Button>
           </div>
         </form>
       </Form>
-    </div>
+    </motion.div>
   );
 }

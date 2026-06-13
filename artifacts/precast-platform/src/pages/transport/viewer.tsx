@@ -11,11 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -24,17 +20,18 @@ import {
 } from "@/components/ui/tooltip";
 import {
   ArrowLeft, Wand2, Save, Download, RotateCw, FlipHorizontal2,
-  Layers, Minus, Plus, Trash2, Eye, EyeOff, LayoutGrid, Maximize2,
-  ChevronDown, Package, AlertTriangle,
+  Layers, Minus, Plus, Trash2, Maximize2,
+  ChevronDown, AlertTriangle, Truck
 } from "lucide-react";
 import { TrailerViewer3D, type TrailerViewer3DRef, type PlacedElement, type ViewPreset } from "@/components/transport/trailer-viewer-3d";
 import { TransportChecksPanel } from "@/components/transport/transport-checks-panel";
 import { Skeleton } from "@/components/ui/skeleton";
+import { motion } from "framer-motion";
 
 const ELEMENT_COLORS = [
-  "#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444",
-  "#06b6d4", "#ec4899", "#84cc16", "#f97316", "#6366f1",
-  "#0ea5e9", "#14b8a6", "#a855f7", "#fb923c", "#e11d48",
+  "hsl(217 91% 60%)", "hsl(160 84% 39%)", "hsl(30 80% 55%)", "hsl(280 65% 60%)", "hsl(340 75% 55%)",
+  "#0ea5e9", "#ec4899", "#84cc16", "#f97316", "#6366f1",
+  "#10b981", "#8b5cf6", "#f59e0b", "#06b6d4", "#ef4444"
 ];
 
 type TrailerConfig = {
@@ -87,9 +84,6 @@ function extractShapeParams(el: ElementWithProject): PlacedElement["shape"] | un
 function extractDims(el: ElementWithProject): { length: number; width: number; height: number; weightTonnes: number } {
   const d = (el.dimensions as Record<string, number | undefined>) ?? {};
   const wt = (el.totalWeight ?? 0) / 1000;
-  // Forms persist canonical long keys (length, width, height, externalDiameter,
-  // internalWidth, wallThickness, …); older records may still hold short keys.
-  // Prefer the long key, fall back to legacy short keys.
   const pick = (...keys: string[]): number | undefined => {
     for (const k of keys) {
       const v = d[k];
@@ -179,8 +173,8 @@ export default function TransportViewer() {
   const [viewPreset, setViewPreset] = useState<ViewPreset>("iso");
   const [isDirty, setIsDirty] = useState(false);
   const [dragging, setDragging] = useState<DragState | null>(null);
-  const [replicateOpen, setReplicateOpen] = useState(false);
   const [replicateQty, setReplicateQty] = useState(2);
+  const [replicateOpen, setReplicateOpen] = useState(false);
   const [colorIndex, setColorIndex] = useState(0);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -268,7 +262,7 @@ export default function TransportViewer() {
       return next;
     });
     setSelectedId(newEl.id);
-    toast({ title: "Element added", description: `${el.name} placed at origin — drag to position` });
+    toast({ title: "Element placed", description: `Added ${el.name} to trailer.` });
   }, [trailer, colorIndex, scheduleSave, toast]);
 
   const selectedEl = useMemo(() => placements.find((p) => p.id === selectedId) ?? null, [placements, selectedId]);
@@ -296,9 +290,9 @@ export default function TransportViewer() {
 
   const handleReplicate = useCallback(() => {
     if (!selectedEl || !trailer) return;
-    const { eLen, eWid } = (() => {
+    const { eLen } = (() => {
       const rotated = selectedEl.rotationDeg === 90 || selectedEl.rotationDeg === 270;
-      return { eLen: rotated ? selectedEl.dims.width : selectedEl.dims.length, eWid: rotated ? selectedEl.dims.length : selectedEl.dims.width };
+      return { eLen: rotated ? selectedEl.dims.width : selectedEl.dims.length };
     })();
     const copies: PlacedElement[] = [];
     for (let i = 1; i <= replicateQty; i++) {
@@ -307,7 +301,7 @@ export default function TransportViewer() {
       copies.push({ ...selectedEl, id: crypto.randomUUID(), x: nx });
     }
     if (copies.length === 0) {
-      toast({ title: "Cannot replicate", description: "Not enough space on trailer", variant: "destructive" });
+      toast({ title: "No space", description: "Not enough space on trailer to replicate.", variant: "destructive" });
       return;
     }
     setPlacements((prev) => {
@@ -316,8 +310,7 @@ export default function TransportViewer() {
       scheduleSave(next);
       return next;
     });
-    setReplicateOpen(false);
-    toast({ title: `Replicated ×${copies.length}`, description: `${copies.length} copies placed` });
+    toast({ title: "Replicated", description: `${copies.length} copies added.` });
   }, [selectedEl, trailer, replicateQty, scheduleSave, toast]);
 
   const handleAutoArrange = useCallback(() => {
@@ -335,148 +328,150 @@ export default function TransportViewer() {
     if (format === "gltf") {
       viewerRef.current?.exportGLTF(`${plan?.name ?? "transport"}.gltf`);
     } else {
-      toast({ title: `${format.toUpperCase()} export`, description: "Coming soon — export to this format is under development" });
+      toast({ title: "Format Unavailable", description: `${format.toUpperCase()} export is under development.` });
     }
   }, [plan, toast]);
 
   if (isLoading || !plan || !trailer) {
     return (
       <div className="-m-8 h-[calc(100vh-64px)] flex flex-col overflow-hidden bg-background">
-        <div className="h-14 border-b border-border flex items-center px-4 gap-3">
-          <Skeleton className="w-32 h-8" />
-          <Skeleton className="w-64 h-8" />
+        <div className="h-14 border-b border-border/50 flex items-center px-4 gap-3 bg-card/40 backdrop-blur-sm">
+          <Skeleton className="w-8 h-8 rounded-md" />
+          <Skeleton className="w-64 h-6" />
         </div>
         <div className="flex-1 flex items-center justify-center">
-          <div className="text-muted-foreground">Loading transport plan…</div>
+          <div className="text-muted-foreground flex flex-col items-center">
+            <Truck className="w-10 h-10 mb-4 opacity-20 animate-pulse" />
+            <p>Loading transport environment...</p>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="-m-8 h-[calc(100vh-64px)] flex flex-col overflow-hidden bg-background">
-      {/* Toolbar */}
-      <div className="h-14 border-b border-border flex items-center gap-2 px-3 bg-card flex-shrink-0">
+    <motion.div 
+      className="-m-8 h-[calc(100dvh-56px)] flex flex-col overflow-hidden bg-background"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.4 }}
+    >
+      {/* Top Toolbar */}
+      <div className="h-14 border-b border-border/50 flex items-center gap-2 px-4 bg-card/60 backdrop-blur-md flex-shrink-0 z-20 shadow-sm relative">
         <Link href="/transport">
-          <Button variant="ghost" size="sm" className="gap-1.5">
+          <Button variant="ghost" size="sm" className="gap-1.5 hover:bg-accent/50 text-muted-foreground hover:text-foreground">
             <ArrowLeft className="w-4 h-4" />
-            Plans
           </Button>
         </Link>
-        <Separator orientation="vertical" className="h-6" />
-        <span className="font-semibold text-sm flex-1 min-w-0 truncate">{plan.name}</span>
-        <span className="text-xs text-muted-foreground hidden md:block">
-          {trailer.trailerLength}m × {trailer.trailerWidth}m · {trailer.maxPayload}t
-        </span>
+        <Separator orientation="vertical" className="h-6 mx-1 bg-border/50" />
+        
+        <div className="flex flex-col flex-1 min-w-0">
+          <span className="font-semibold text-sm truncate">{plan.name}</span>
+          <span className="text-[10px] font-mono text-muted-foreground truncate hidden sm:block">
+            {trailer.trailerName || 'Custom'} · {trailer.trailerLength}m×{trailer.trailerWidth}m · {trailer.maxPayload}t
+          </span>
+        </div>
+
         {isDirty && (
-          <Badge variant="outline" className="text-amber-400 border-amber-500/30 text-xs gap-1">
+          <Badge variant="outline" className="text-amber-500 border-amber-500/30 bg-amber-500/10 text-[10px] uppercase tracking-wider px-1.5 py-0 h-5 gap-1 mr-2 hidden sm:flex">
             <AlertTriangle className="w-3 h-3" />
             Unsaved
           </Badge>
         )}
 
-        <Separator orientation="vertical" className="h-6" />
+        <Separator orientation="vertical" className="h-6 mx-1 bg-border/50 hidden md:block" />
 
-        {/* View presets */}
-        <div className="flex gap-1">
+        <div className="hidden md:flex bg-background/50 rounded-md p-0.5 border border-border/50 mx-2">
           {(["iso", "top", "side", "front"] as ViewPreset[]).map((v) => (
             <Tooltip key={v}>
               <TooltipTrigger asChild>
                 <Button
                   variant={viewPreset === v ? "secondary" : "ghost"}
                   size="sm"
-                  className="h-8 px-2.5 text-xs"
+                  className={`h-7 px-2.5 text-xs rounded-sm ${viewPreset === v ? 'bg-primary/20 text-primary hover:bg-primary/30' : 'text-muted-foreground'}`}
                   onClick={() => setViewPreset(v)}
                 >
                   {v === "iso" ? "3D" : v.charAt(0).toUpperCase() + v.slice(1)}
                 </Button>
               </TooltipTrigger>
-              <TooltipContent>{v.charAt(0).toUpperCase() + v.slice(1)} view</TooltipContent>
+              <TooltipContent className="text-xs">{v.charAt(0).toUpperCase() + v.slice(1)} View</TooltipContent>
             </Tooltip>
           ))}
         </div>
 
-        <Separator orientation="vertical" className="h-6" />
-
-        <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={handleAutoArrange} disabled={autoArrange.isPending || placements.length === 0}>
+        <Button size="sm" variant="outline" className="gap-1.5 h-8 bg-background/50 border-border/60" onClick={handleAutoArrange} disabled={autoArrange.isPending || placements.length === 0}>
           <Wand2 className="w-3.5 h-3.5" />
-          Auto Arrange
+          <span className="hidden sm:inline">Auto Arrange</span>
         </Button>
 
-        <Button size="sm" variant="outline" className="gap-1.5 h-8" onClick={() => save(placements)} disabled={!isDirty || updatePlan.isPending}>
+        <Button size="sm" variant="default" className="gap-1.5 h-8 font-medium shadow-sm" onClick={() => save(placements)} disabled={!isDirty || updatePlan.isPending}>
           <Save className="w-3.5 h-3.5" />
-          Save
+          <span className="hidden sm:inline">Save</span>
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button size="sm" variant="outline" className="gap-1.5 h-8">
+            <Button size="sm" variant="outline" className="gap-1.5 h-8 bg-background/50 border-border/60 ml-1">
               <Download className="w-3.5 h-3.5" />
-              Export
-              <ChevronDown className="w-3 h-3" />
+              <ChevronDown className="w-3 h-3 opacity-50" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => handleExport("gltf")}>Export as GLTF</DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => handleExport("ifc")}>Export as IFC</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleExport("dxf")}>Export as DXF</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleExport("dwg")}>Export as DWG</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleExport("obj")}>Export as OBJ</DropdownMenuItem>
-            <DropdownMenuItem onClick={() => handleExport("step")}>Export as STEP</DropdownMenuItem>
+          <DropdownMenuContent align="end" className="bg-card/95 backdrop-blur-md">
+            <DropdownMenuItem onClick={() => handleExport("gltf")} className="text-xs cursor-pointer">Export GLTF (3D Model)</DropdownMenuItem>
+            <DropdownMenuSeparator className="bg-border/50" />
+            <DropdownMenuItem onClick={() => handleExport("ifc")} className="text-xs cursor-pointer" disabled>Export IFC</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => handleExport("dxf")} className="text-xs cursor-pointer" disabled>Export DXF</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
-      {/* Main content */}
-      <div className="flex flex-1 overflow-hidden">
-        {/* Left panel — element palette */}
-        <div className="w-64 flex-shrink-0 border-r border-border flex flex-col bg-card overflow-hidden">
-          <div className="px-3 py-2.5 border-b border-border space-y-2">
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Element Palette</p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {filteredElements.length} of {elements?.length ?? 0} elements · {placements.length} placed
-              </p>
+      <div className="flex flex-1 overflow-hidden relative">
+        {/* Left Panel: Library */}
+        <div className="w-64 flex-shrink-0 border-r border-border/50 flex flex-col bg-card/40 backdrop-blur-sm z-10 shadow-[4px_0_24px_-12px_rgba(0,0,0,0.1)]">
+          <div className="px-4 py-3 border-b border-border/50 bg-card/60">
+            <div className="flex justify-between items-center mb-2">
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Element Library</p>
+              <Badge variant="secondary" className="text-[9px] h-4 px-1 bg-background">{filteredElements.length}</Badge>
             </div>
             <Input
-              placeholder="Search name, type or project…"
-              className="h-7 text-xs"
+              placeholder="Search elements..."
+              className="h-8 text-xs bg-background/60 focus-visible:ring-1 focus-visible:border-border"
               value={paletteSearch}
               onChange={(e) => setPaletteSearch(e.target.value)}
             />
           </div>
+          
           <ScrollArea className="flex-1">
-            <div className="p-2 space-y-1.5">
+            <div className="p-2 space-y-1">
               {!elements?.length ? (
-                <div className="text-xs text-muted-foreground p-3 text-center rounded-md border border-dashed border-border">
-                  No elements yet — create elements to load them here
+                <div className="text-xs text-muted-foreground p-4 text-center rounded-lg border border-dashed border-border/50 mx-2 mt-4">
+                  No elements found in library.
                 </div>
               ) : !filteredElements.length ? (
-                <div className="text-xs text-muted-foreground p-3 text-center">No elements match your search</div>
+                <div className="text-xs text-muted-foreground p-4 text-center">No matches found.</div>
               ) : (
                 filteredElements.map((el) => {
                   const dims = extractDims(el);
                   return (
-                    <div key={el.id} className="flex items-start gap-2 p-2 rounded-md hover:bg-accent/50 transition-colors group">
+                    <div key={el.id} className="flex items-start gap-2 p-2.5 rounded-lg hover:bg-accent/60 hover:shadow-sm border border-transparent hover:border-border/40 transition-all group cursor-pointer" onClick={() => addElement(el)}>
                       <div className="flex-1 min-w-0">
-                        <p className="text-xs font-medium truncate">{el.name}</p>
-                        <p className="text-xs text-muted-foreground">
-                          {dims.length.toFixed(2)}×{dims.width.toFixed(2)}×{dims.height.toFixed(2)}m · {dims.weightTonnes.toFixed(1)}t
-                        </p>
-                        <p className="text-[10px] text-muted-foreground/70 truncate mt-0.5">
-                          {el.projectName ?? "Standalone"}
+                        <p className="text-xs font-semibold text-foreground truncate group-hover:text-primary transition-colors">{el.name}</p>
+                        <p className="text-[10px] font-mono text-muted-foreground mt-0.5">
+                          {dims.length.toFixed(1)}×{dims.width.toFixed(1)}×{dims.height.toFixed(1)}m
                         </p>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={() => addElement(el)}
-                        title="Add to trailer"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </Button>
+                      <div className="flex flex-col items-end">
+                        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 bg-background font-mono border-border/60">
+                          {dims.weightTonnes.toFixed(1)}t
+                        </Badge>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5 mt-1 opacity-0 group-hover:opacity-100 transition-opacity text-primary"
+                        >
+                          <Plus className="w-3 h-3" />
+                        </Button>
+                      </div>
                     </div>
                   );
                 })
@@ -484,30 +479,33 @@ export default function TransportViewer() {
             </div>
           </ScrollArea>
 
-          <div className="px-3 py-2.5 border-t border-border">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-1.5">Placed</p>
-            <ScrollArea className="max-h-40">
-              <div className="space-y-1">
+          <div className="border-t border-border/50 bg-card/60 flex flex-col max-h-[40%]">
+            <div className="px-4 py-2 flex justify-between items-center border-b border-border/30 shadow-sm z-10">
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Placed Items</p>
+              <Badge variant="secondary" className="text-[9px] h-4 px-1 bg-background">{placements.length}</Badge>
+            </div>
+            <ScrollArea className="flex-1">
+              <div className="p-2 space-y-0.5">
                 {placements.map((p) => (
                   <div
                     key={p.id}
-                    className={`flex items-center gap-2 px-2 py-1.5 rounded-md cursor-pointer text-xs transition-colors ${selectedId === p.id ? "bg-primary/10 text-primary" : "hover:bg-accent/50"}`}
+                    className={`flex items-center gap-2.5 px-2.5 py-1.5 rounded-md cursor-pointer text-xs transition-colors border ${selectedId === p.id ? "bg-primary/10 border-primary/30 text-foreground font-medium" : "border-transparent hover:bg-accent/50 text-muted-foreground hover:text-foreground"}`}
                     onClick={() => setSelectedId(p.id)}
                   >
-                    <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: p.color ?? "#3b82f6" }} />
+                    <span className="w-2.5 h-2.5 rounded-full shrink-0 shadow-sm border border-black/10" style={{ background: p.color ?? "#3b82f6" }} />
                     <span className="truncate flex-1">{p.elementName}</span>
                   </div>
                 ))}
                 {placements.length === 0 && (
-                  <p className="text-xs text-muted-foreground text-center py-2">No elements placed</p>
+                  <p className="text-xs text-muted-foreground text-center py-4 italic">Trailer is empty</p>
                 )}
               </div>
             </ScrollArea>
           </div>
         </div>
 
-        {/* 3D Canvas */}
-        <div className="flex-1 relative overflow-hidden">
+        {/* Center: 3D View */}
+        <div className="flex-1 relative overflow-hidden bg-[#0a0e1a]">
           <TrailerViewer3D
             ref={viewerRef}
             trailer={trailer}
@@ -520,156 +518,109 @@ export default function TransportViewer() {
             onDragStart={setDragging}
             onDragEndInternal={handleDragEnd}
           />
-          {/* Trailer dimension overlay */}
-          <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-black/50 backdrop-blur-sm px-3 py-1.5 rounded-full text-xs text-white/70 pointer-events-none">
-            <span>{trailer.trailerLength}m L × {trailer.trailerWidth}m W · deck +{trailer.deckHeight}m</span>
-            {trailer.trailerName && <span className="opacity-50">|</span>}
-            {trailer.trailerName && <span>{trailer.trailerName}</span>}
+          
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3 bg-black/60 backdrop-blur-md border border-white/10 px-4 py-2 rounded-full text-xs text-white/80 pointer-events-none shadow-xl">
+            <span className="font-mono">{trailer.trailerLength}m L × {trailer.trailerWidth}m W</span>
+            <span className="w-1 h-1 rounded-full bg-white/30"></span>
+            <span>Deck {trailer.deckHeight}m</span>
           </div>
-          {/* Drag hint */}
-          {placements.length > 0 && !dragging && (
-            <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-black/40 backdrop-blur-sm px-3 py-1 rounded-full text-xs text-white/50 pointer-events-none">
-              Click to select · Drag to move · Scroll to zoom
+          
+          {placements.length > 0 && !dragging && !selectedId && (
+            <div className="absolute top-4 left-1/2 -translate-x-1/2 bg-black/40 border border-white/10 backdrop-blur-md px-4 py-1.5 rounded-full text-[10px] uppercase tracking-wider text-white/60 pointer-events-none shadow-lg">
+              Click elements to inspect · Drag to position
             </div>
           )}
         </div>
 
-        {/* Right panel — selected controls + checks */}
-        <div className="w-72 flex-shrink-0 border-l border-border flex flex-col bg-card overflow-hidden">
-          {/* Selected element controls */}
-          <div className="px-3 py-2.5 border-b border-border">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">
-              {selectedEl ? selectedEl.elementName : "No Selection"}
-            </p>
-            {selectedEl ? (
-              <div className="space-y-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <Label className="text-xs text-muted-foreground">X (m from front)</Label>
-                    <Input
-                      type="number"
-                      step="0.05"
-                      className="h-7 text-xs mt-0.5"
-                      value={selectedEl.x.toFixed(2)}
-                      onChange={(e) => updateSelected({ x: Math.max(0, parseFloat(e.target.value) || 0) })}
-                    />
+        {/* Right Panel: Inspector & Checks */}
+        <div className="w-80 flex-shrink-0 border-l border-border/50 flex flex-col bg-card/40 backdrop-blur-sm z-10 shadow-[-4px_0_24px_-12px_rgba(0,0,0,0.1)]">
+          {/* Selected Item Inspector */}
+          <div className="flex-shrink-0 border-b border-border/50 bg-card/60">
+            <div className="px-4 py-3">
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-3">Selection Inspector</p>
+              
+              {selectedEl ? (
+                <div className="space-y-4">
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h4 className="font-semibold text-sm text-foreground truncate max-w-[200px]">{selectedEl.elementName}</h4>
+                      <Badge variant="outline" className="mt-1 text-[9px] uppercase font-mono bg-background/50 border-border/60">
+                        {selectedEl.elementType.replace(/_/g, ' ')}
+                      </Badge>
+                    </div>
+                    <div className="w-4 h-4 rounded-full shadow-sm border border-black/10 mt-1" style={{ background: selectedEl.color }} />
                   </div>
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Y (m from left)</Label>
-                    <Input
-                      type="number"
-                      step="0.05"
-                      className="h-7 text-xs mt-0.5"
-                      value={selectedEl.y.toFixed(2)}
-                      onChange={(e) => updateSelected({ y: Math.max(0, parseFloat(e.target.value) || 0) })}
-                    />
+                  
+                  <div className="grid grid-cols-2 gap-2 text-xs">
+                    <div className="bg-background/60 rounded p-2 border border-border/40">
+                      <span className="text-[10px] text-muted-foreground uppercase block mb-0.5">X Axis</span>
+                      <span className="font-mono">{selectedEl.x.toFixed(2)}m</span>
+                    </div>
+                    <div className="bg-background/60 rounded p-2 border border-border/40">
+                      <span className="text-[10px] text-muted-foreground uppercase block mb-0.5">Y Axis</span>
+                      <span className="font-mono">{selectedEl.y.toFixed(2)}m</span>
+                    </div>
+                    <div className="bg-background/60 rounded p-2 border border-border/40">
+                      <span className="text-[10px] text-muted-foreground uppercase block mb-0.5">Stack Z</span>
+                      <span className="font-mono">{selectedEl.z.toFixed(2)}m</span>
+                    </div>
+                    <div className="bg-background/60 rounded p-2 border border-border/40">
+                      <span className="text-[10px] text-muted-foreground uppercase block mb-0.5">Rotation</span>
+                      <span className="font-mono">{selectedEl.rotationDeg}°</span>
+                    </div>
                   </div>
-                  <div>
-                    <Label className="text-xs text-muted-foreground">Z (stack height)</Label>
-                    <Input
-                      type="number"
-                      step="0.05"
-                      className="h-7 text-xs mt-0.5"
-                      value={selectedEl.z.toFixed(2)}
-                      onChange={(e) => updateSelected({ z: Math.max(0, parseFloat(e.target.value) || 0) })}
-                    />
+
+                  <div className="flex gap-2 pt-1 border-t border-border/40">
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button variant="outline" size="sm" className="flex-1 h-8 bg-background/50 border-border/60" onClick={() => updateSelected({ rotationDeg: (selectedEl.rotationDeg + 90) % 360 })}>
+                          <RotateCw className="w-3.5 h-3.5 mr-1.5" /> <span className="text-xs">Rotate</span>
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="text-xs">Rotate 90 degrees</TooltipContent>
+                    </Tooltip>
+                    
+                    <DropdownMenu open={replicateOpen} onOpenChange={setReplicateOpen}>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="flex-1 h-8 bg-background/50 border-border/60">
+                          <Layers className="w-3.5 h-3.5 mr-1.5" /> <span className="text-xs">Copy</span>
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="center" className="w-40 bg-card/95 backdrop-blur-md p-3">
+                        <div className="text-xs font-medium mb-2">Replicate Element</div>
+                        <div className="flex items-center gap-2 mb-3">
+                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setReplicateQty(Math.max(1, replicateQty - 1))}><Minus className="w-3 h-3" /></Button>
+                          <span className="text-sm font-mono flex-1 text-center">{replicateQty}</span>
+                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setReplicateQty(replicateQty + 1)}><Plus className="w-3 h-3" /></Button>
+                        </div>
+                        <Button size="sm" className="w-full h-7 text-xs" onClick={handleReplicate}>Create Copies</Button>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+
+                    <Button variant="outline" size="icon" className="h-8 w-8 text-destructive hover:bg-destructive/10 hover:text-destructive border-border/60 bg-background/50 shrink-0" onClick={removeSelected}>
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </Button>
                   </div>
                 </div>
-
-                <div className="grid grid-cols-3 gap-1.5">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="outline" size="sm" className="h-7" onClick={() => updateSelected({ rotationDeg: (selectedEl.rotationDeg + 90) % 360 })}>
-                        <RotateCw className="w-3.5 h-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Rotate 90°</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="outline" size="sm" className="h-7" onClick={() => updateSelected({ flipped: !selectedEl.flipped })}>
-                        <FlipHorizontal2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Flip</TooltipContent>
-                  </Tooltip>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button variant="outline" size="sm" className="h-7 text-destructive hover:text-destructive" onClick={removeSelected}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Remove from trailer</TooltipContent>
-                  </Tooltip>
+              ) : (
+                <div className="py-6 text-center text-xs text-muted-foreground italic border rounded-lg border-dashed border-border/50 bg-background/30">
+                  Select an element to inspect
                 </div>
-
-                <div className="flex gap-1.5">
-                  <Button variant="outline" size="sm" className="flex-1 h-7 text-xs gap-1" onClick={() => setReplicateOpen(true)}>
-                    <Layers className="w-3.5 h-3.5" />
-                    Replicate
-                  </Button>
-                </div>
-
-                <div className="text-xs text-muted-foreground space-y-0.5 border rounded-md px-2 py-1.5">
-                  <div className="flex justify-between"><span>L×W×H</span><span className="font-mono">{selectedEl.dims.length.toFixed(2)}×{selectedEl.dims.width.toFixed(2)}×{selectedEl.dims.height.toFixed(2)}m</span></div>
-                  <div className="flex justify-between"><span>Weight</span><span className="font-mono">{selectedEl.dims.weightTonnes.toFixed(2)}t</span></div>
-                  <div className="flex justify-between"><span>Rotation</span><span className="font-mono">{selectedEl.rotationDeg}°</span></div>
-                </div>
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">Click an element to select it</p>
-            )}
+              )}
+            </div>
           </div>
 
           {/* Transport Checks */}
-          <ScrollArea className="flex-1">
-            <div className="p-3">
-              <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3 flex items-center gap-1.5">
-                <Package className="w-3.5 h-3.5" />
-                Transport Checks
-              </p>
-              <TransportChecksPanel trailer={trailer} placements={placements} />
+          <div className="flex-1 overflow-hidden flex flex-col bg-card/30">
+            <div className="px-4 py-3 pb-2">
+              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Compliance & Analysis</p>
             </div>
-          </ScrollArea>
+            <ScrollArea className="flex-1 px-4 pb-4">
+              <TransportChecksPanel trailer={trailer} placements={placements} />
+            </ScrollArea>
+          </div>
         </div>
       </div>
-
-      {/* Replicate dialog */}
-      <Dialog open={replicateOpen} onOpenChange={setReplicateOpen}>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>Replicate Element</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">
-              Creates copies of <strong>{selectedEl?.elementName}</strong> placed consecutively along the trailer length.
-            </p>
-            <div>
-              <Label>Number of copies</Label>
-              <div className="flex items-center gap-2 mt-1.5">
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setReplicateQty((q) => Math.max(1, q - 1))}>
-                  <Minus className="w-3.5 h-3.5" />
-                </Button>
-                <Input
-                  type="number"
-                  min="1"
-                  max="50"
-                  className="h-8 text-center w-20"
-                  value={replicateQty}
-                  onChange={(e) => setReplicateQty(Math.max(1, parseInt(e.target.value) || 1))}
-                />
-                <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setReplicateQty((q) => Math.min(50, q + 1))}>
-                  <Plus className="w-3.5 h-3.5" />
-                </Button>
-              </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setReplicateOpen(false)}>Cancel</Button>
-            <Button onClick={handleReplicate}>Replicate ×{replicateQty}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+    </motion.div>
   );
 }

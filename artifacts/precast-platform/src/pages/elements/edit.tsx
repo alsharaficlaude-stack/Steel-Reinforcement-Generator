@@ -11,8 +11,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Boxes } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { motion } from "framer-motion";
 import GenericElementForm, { type GeometryValues } from "@/components/elements/generic-element-form";
 import PipeElementForm, { type PipeFormValues } from "@/components/elements/pipe-element-form";
 
@@ -151,38 +152,51 @@ export default function ElementEdit() {
 
   if (isLoading) {
     return (
-      <div className="max-w-5xl mx-auto space-y-6">
-        <Skeleton className="h-10 w-1/3" />
-        <Skeleton className="h-96 w-full" />
+      <div className="max-w-5xl mx-auto space-y-8 animate-in fade-in duration-500">
+        <div className="space-y-2">
+          <Skeleton className="h-10 w-64" />
+          <Skeleton className="h-5 w-48" />
+        </div>
+        <Skeleton className="h-[600px] w-full rounded-xl" />
       </div>
     );
   }
 
   if (!element) {
-    return <div className="p-12 text-center text-destructive">Element not found.</div>;
+    return <div className="p-12 text-center text-destructive font-medium border border-destructive/20 bg-destructive/5 rounded-xl">Element not found or you don't have access.</div>;
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-16">
+    <motion.div 
+      className="max-w-5xl mx-auto space-y-6 pb-16"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: "spring", stiffness: 300, damping: 24 }}
+    >
       <div className="flex items-center space-x-4 mb-8">
-        <Button variant="ghost" size="icon" onClick={goToDetail}>
+        <Button variant="ghost" size="icon" onClick={goToDetail} className="shrink-0 hover:bg-card">
           <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Edit Element</h1>
-          <p className="text-muted-foreground mt-1">
-            {element.name} • <span className="capitalize">{element.elementType.replace(/_/g, " ")}</span>
+          <h1 className="text-3xl font-semibold tracking-tight flex items-center">
+            <Boxes className="w-8 h-8 mr-3 text-primary opacity-80" />
+            Edit Element
+          </h1>
+          <p className="text-muted-foreground mt-1 text-sm flex items-center">
+            <span className="font-medium text-foreground mr-2">{element.name}</span>
+            <span className="text-border mr-2">•</span>
+            <span className="capitalize font-mono text-[11px] bg-muted/50 px-1.5 py-0.5 rounded border border-border/50">{element.elementType.replace(/_/g, " ")}</span>
           </p>
         </div>
       </div>
 
       {isPipeType ? (
-        <Card>
-          <CardHeader className="pb-0">
-            <CardTitle className="flex items-center gap-3">
-              {element.elementType === "jacking_pipe" ? "Jacking Pipe" : "Reinforced Concrete Pipe"}
+        <Card className="bg-card/40 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden">
+          <CardHeader className="pb-0 border-b border-border/30 bg-muted/10">
+            <CardTitle className="flex items-center gap-3 text-lg">
+              {element.elementType === "jacking_pipe" ? "Jacking Pipe Specification" : "Reinforced Concrete Pipe Specification"}
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="pb-4">
               Update pipe specification — classification, geometry, cage reinforcement, joint and lifting details.
             </CardDescription>
           </CardHeader>
@@ -197,12 +211,12 @@ export default function ElementEdit() {
           />
         </Card>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Element Geometry</CardTitle>
+        <Card className="bg-card/40 backdrop-blur-sm border-border/50 shadow-sm overflow-hidden">
+          <CardHeader className="border-b border-border/30 bg-muted/10">
+            <CardTitle className="text-lg">Element Geometry</CardTitle>
             <CardDescription>Update parameters for {element.elementType.replace(/_/g, " ")}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-6">
             <GenericElementForm
               elementType={element.elementType}
               values={genericValues}
@@ -215,6 +229,6 @@ export default function ElementEdit() {
           </CardContent>
         </Card>
       )}
-    </div>
+    </motion.div>
   );
 }
