@@ -21,6 +21,7 @@ export const ProjectConcreteStandard = {
   BS8666: 'BS8666',
   ACI318: 'ACI318',
   Eurocode2: 'Eurocode2',
+  SHOP: 'SHOP',
 } as const;
 
 export type ProjectStatus = typeof ProjectStatus[keyof typeof ProjectStatus];
@@ -66,6 +67,7 @@ export const ProjectInputConcreteStandard = {
   BS8666: 'BS8666',
   ACI318: 'ACI318',
   Eurocode2: 'Eurocode2',
+  SHOP: 'SHOP',
 } as const;
 
 export interface ProjectInput {
@@ -85,6 +87,7 @@ export const ProjectUpdateConcreteStandard = {
   BS8666: 'BS8666',
   ACI318: 'ACI318',
   Eurocode2: 'Eurocode2',
+  SHOP: 'SHOP',
 } as const;
 
 export type ProjectUpdateStatus = typeof ProjectUpdateStatus[keyof typeof ProjectUpdateStatus];
@@ -198,6 +201,7 @@ export const SettingsDefaultStandard = {
   BS8666: 'BS8666',
   ACI318: 'ACI318',
   Eurocode2: 'Eurocode2',
+  SHOP: 'SHOP',
 } as const;
 
 export interface Settings {
@@ -219,6 +223,7 @@ export const SettingsInputDefaultStandard = {
   BS8666: 'BS8666',
   ACI318: 'ACI318',
   Eurocode2: 'Eurocode2',
+  SHOP: 'SHOP',
 } as const;
 
 export interface SettingsInput {

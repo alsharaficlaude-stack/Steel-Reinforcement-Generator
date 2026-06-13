@@ -35,7 +35,7 @@ export const GetDashboardStatsResponse = zod.object({
   "clientName": zod.string().nullish(),
   "projectNumber": zod.string().nullish(),
   "location": zod.string().nullish(),
-  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']),
   "status": zod.enum(['active', 'completed', 'archived']),
   "elementCount": zod.number(),
   "createdAt": zod.string(),
@@ -54,7 +54,7 @@ export const ListProjectsResponseItem = zod.object({
   "clientName": zod.string().nullish(),
   "projectNumber": zod.string().nullish(),
   "location": zod.string().nullish(),
-  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']),
   "status": zod.enum(['active', 'completed', 'archived']),
   "elementCount": zod.number(),
   "createdAt": zod.string(),
@@ -75,7 +75,7 @@ export const CreateProjectBody = zod.object({
   "clientName": zod.string().optional(),
   "projectNumber": zod.string().optional(),
   "location": zod.string().optional(),
-  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2'])
+  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP'])
 })
 
 
@@ -93,7 +93,7 @@ export const GetProjectResponse = zod.object({
   "clientName": zod.string().nullish(),
   "projectNumber": zod.string().nullish(),
   "location": zod.string().nullish(),
-  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']),
   "status": zod.enum(['active', 'completed', 'archived']),
   "elementCount": zod.number(),
   "createdAt": zod.string(),
@@ -117,7 +117,7 @@ export const UpdateProjectBody = zod.object({
   "clientName": zod.string().optional(),
   "projectNumber": zod.string().optional(),
   "location": zod.string().optional(),
-  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']).optional(),
+  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']).optional(),
   "status": zod.enum(['active', 'completed', 'archived']).optional()
 })
 
@@ -128,7 +128,7 @@ export const UpdateProjectResponse = zod.object({
   "clientName": zod.string().nullish(),
   "projectNumber": zod.string().nullish(),
   "location": zod.string().nullish(),
-  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "concreteStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']),
   "status": zod.enum(['active', 'completed', 'archived']),
   "elementCount": zod.number(),
   "createdAt": zod.string(),
@@ -239,7 +239,7 @@ export const CreateStandaloneElementBody = zod.object({
 export const GetSettingsResponse = zod.object({
   "companyName": zod.string().nullish(),
   "companyLogo": zod.string().nullish(),
-  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']),
   "defaultConcreteGrade": zod.string(),
   "defaultCover": zod.number(),
   "defaultSteelGrade": zod.string(),
@@ -253,7 +253,7 @@ export const GetSettingsResponse = zod.object({
 export const UpdateSettingsBody = zod.object({
   "companyName": zod.string().nullish(),
   "companyLogo": zod.string().nullish(),
-  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']).optional(),
+  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']).optional(),
   "defaultConcreteGrade": zod.string().optional(),
   "defaultCover": zod.number().optional(),
   "defaultSteelGrade": zod.string().optional()
@@ -262,7 +262,7 @@ export const UpdateSettingsBody = zod.object({
 export const UpdateSettingsResponse = zod.object({
   "companyName": zod.string().nullish(),
   "companyLogo": zod.string().nullish(),
-  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2']),
+  "defaultStandard": zod.enum(['BS8666', 'ACI318', 'Eurocode2', 'SHOP']),
   "defaultConcreteGrade": zod.string(),
   "defaultCover": zod.number(),
   "defaultSteelGrade": zod.string(),

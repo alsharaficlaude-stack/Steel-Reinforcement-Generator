@@ -26,7 +26,7 @@ export default function Settings() {
 
   const [companyName, setCompanyName] = useState("");
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
-  const [defaultStandard, setDefaultStandard] = useState<"BS8666" | "ACI318" | "Eurocode2">("BS8666");
+  const [defaultStandard, setDefaultStandard] = useState<"BS8666" | "ACI318" | "Eurocode2" | "SHOP">("BS8666");
   const [defaultConcreteGrade, setDefaultConcreteGrade] = useState("C40/50");
   const [defaultCover, setDefaultCover] = useState(40);
   const [defaultSteelGrade, setDefaultSteelGrade] = useState("B500B");
@@ -210,6 +210,7 @@ export default function Settings() {
                     <SelectItem value="BS8666">BS 8666 (British Standard)</SelectItem>
                     <SelectItem value="ACI318">ACI 318 (American Concrete Institute)</SelectItem>
                     <SelectItem value="Eurocode2">Eurocode 2</SelectItem>
+                    <SelectItem value="SHOP">Shop rule (match current/Baniyas sheets)</SelectItem>
                   </SelectContent>
                 </Select>
                 <div className="flex items-start gap-2 mt-2 bg-amber-500/10 text-amber-600/80 p-2.5 rounded text-xs border border-amber-500/20">

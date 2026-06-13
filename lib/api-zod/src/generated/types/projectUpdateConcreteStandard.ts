@@ -13,4 +13,5 @@ export const ProjectUpdateConcreteStandard = {
   BS8666: 'BS8666',
   ACI318: 'ACI318',
   Eurocode2: 'Eurocode2',
+  SHOP: 'SHOP',
 } as const;

@@ -792,7 +792,7 @@ components:
           type: ["string", "null"]
         concreteStandard:
           type: string
-          enum: [BS8666, ACI318, Eurocode2]
+          enum: [BS8666, ACI318, Eurocode2, SHOP]
         status:
           type: string
           enum: [active, completed, archived]
@@ -827,7 +827,7 @@ components:
           type: string
         concreteStandard:
           type: string
-          enum: [BS8666, ACI318, Eurocode2]
+          enum: [BS8666, ACI318, Eurocode2, SHOP]
       required: [name, concreteStandard]
 
     ProjectUpdate:
@@ -846,7 +846,7 @@ components:
           type: string
         concreteStandard:
           type: string
-          enum: [BS8666, ACI318, Eurocode2]
+          enum: [BS8666, ACI318, Eurocode2, SHOP]
         status:
           type: string
           enum: [active, completed, archived]
@@ -971,7 +971,7 @@ components:
           type: ["string", "null"]
         defaultStandard:
           type: string
-          enum: [BS8666, ACI318, Eurocode2]
+          enum: [BS8666, ACI318, Eurocode2, SHOP]
         defaultConcreteGrade:
           type: string
         defaultCover:
@@ -996,7 +996,7 @@ components:
           type: ["string", "null"]
         defaultStandard:
           type: string
-          enum: [BS8666, ACI318, Eurocode2]
+          enum: [BS8666, ACI318, Eurocode2, SHOP]
         defaultConcreteGrade:
           type: string
         defaultCover:

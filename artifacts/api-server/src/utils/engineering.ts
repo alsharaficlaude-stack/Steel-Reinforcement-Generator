@@ -165,14 +165,16 @@ const ACI318_SPEC: StandardSpec = {
 };
 
 // Calibrated fabricator ("shop") rule — reproduces existing Baniyas schedules:
-// a flat 25 mm deduction per 90° bend regardless of bar size, 40·d ring laps,
-// and NO scheduling round (their printed cut lengths are exact, e.g. 3096 mm).
+// a flat 25 mm deduction per 90° bend regardless of bar size (e.g. cranked
+// vertical 300+2150+200 → 2600 mm; base U-bar 300+2546+300 → 3096 mm), 60·d ring
+// laps (matching the printed ring cut lengths, e.g. Ø2050 ring → 7400 mm), and NO
+// scheduling round (their printed cut lengths are exact).
 const SHOP_SPEC: StandardSpec = {
   key: "SHOP",
   label: "Shop rule (match current sheets)",
   bendAllowance: (angleDeg, _d) => Math.max(0, 25 * (angleDeg / 90)),
   hookLength: (d) => Math.max(5 * d, 75),
-  lapLength: (d) => 40 * d,
+  lapLength: (d) => 60 * d,
   scheduleIncrement: 1,
 };
 
@@ -440,7 +442,6 @@ function addShearNib(
  */
 function addOpenings(
   b: Builder, openings: Opening[], trimDia: number,
-  interrupted: { ring?: SuggestedBar[]; ringSpacing: number },
 ) {
   if (openings.length === 0) return;
   const lap = lapLength(trimDia);
@@ -465,16 +466,11 @@ function addOpenings(
     });
   }
 
-  // Vertical cage bars are NOT reduced for openings: a vertical bar that meets a
-  // pipe penetration is locally trimmed/lapped (handled by the trimmer + U-bars
-  // added above), but it still belongs to the schedule, so the full ring of
-  // vertical bars is scheduled. Removing whole bars understates the steel and
-  // contradicts the approved reference schedule.
-  const rReduce = openings.reduce(
-    (s, o) => s + Math.max(1, Math.ceil(o.diameter / interrupted.ringSpacing)), 0);
-  for (const bar of interrupted.ring ?? []) {
-    bar.quantity = Math.max(2, bar.quantity - rReduce);
-  }
+  // Neither vertical nor ring cage bars are reduced for openings: a cage bar that
+  // meets a pipe penetration is locally trimmed/lapped (covered by the trimmers,
+  // U-bars and extra rings added above), but it still belongs to the schedule.
+  // Removing whole bars understates the steel and contradicts the approved
+  // reference sheet (which schedules the full ring count).
 }
 
 // ─── Circular chamber generator (manhole base/ring, cone, catch pit, chamber) ─
@@ -499,33 +495,63 @@ function suggestCircularChamber(
 
   const innerMeanDia = ID + 2 * cover + vertDia;
   const outerMeanDia = OD - 2 * cover - vertDia;
-  const innerRingDia = ID + 2 * cover + ringDia;
-  const outerRingDia = OD - 2 * cover - ringDia;
+  // Ring pitch diameters measured to match approved precast detailing: the inner
+  // ring sits at cover off the bore (ID + 2·cover); the outer ring sits just
+  // inside the outer vertical cage (OD − 2·cover − 2·ringDia).
+  const innerRingDia = ID + 2 * cover;
+  const outerRingDia = OD - 2 * cover - 2 * ringDia;
 
   // ── Wall: inner & outer vertical bars ──────────────────────────────────────
-  // Straight bars spanning the wall height less top & bottom cover (H − 2·cover).
-  const vertLen = Math.round(H - 2 * cover);
-  b.add({
-    barType: "main", diameter: vertDia,
-    quantity: barsAround(innerMeanDia, vertSpacing, MIN_VERTICAL_BARS),
-    shapeCode: "00", zone: "WALL INNER VERTICAL", spacing: vertSpacing,
-    dimensionA: vertLen,
-  });
-  b.add({
-    barType: "main", diameter: vertDia,
-    quantity: barsAround(outerMeanDia, vertSpacing, MIN_VERTICAL_BARS),
-    shapeCode: "00", zone: "WALL OUTER VERTICAL", spacing: vertSpacing,
-    dimensionA: vertLen,
-  });
+  // The clear vertical leg is the wall height less top & bottom cover
+  // (H − 2·cover). For base units the verticals are CRANKED bars (BS8666 shape
+  // 21): a bottom leg bent into the base slab for anchorage, the clear vertical
+  // run B up the wall, and a short top crank — matching the approved precast
+  // schedule. The outer cage seats on the base top mat, so its clear run is one
+  // mat layer (≈50 mm) shorter than the inner cage. Wall-only elements (rings,
+  // cones) keep straight bars that lap to the adjoining segment.
+  const vertClear = Math.round(H - 2 * cover);
+  const innerVertQty = barsAround(innerMeanDia, vertSpacing, MIN_VERTICAL_BARS);
+  const outerVertQty = barsAround(outerMeanDia, vertSpacing, MIN_VERTICAL_BARS);
+  if (opts.base) {
+    const VERT_BOT_LEG = 300; // bottom leg anchored into the base slab
+    const VERT_TOP_LEG = 200; // top crank leg
+    const OUTER_SEATING = 50; // outer cage seats one base-mat layer higher
+    b.add({
+      barType: "main", diameter: vertDia, quantity: innerVertQty,
+      shapeCode: "21", zone: "WALL INNER VERTICAL", spacing: vertSpacing,
+      dimensionA: VERT_BOT_LEG, dimensionB: vertClear, dimensionC: VERT_TOP_LEG,
+      notes: "Cranked — bottom leg anchored into base slab",
+    });
+    b.add({
+      barType: "main", diameter: vertDia, quantity: outerVertQty,
+      shapeCode: "21", zone: "WALL OUTER VERTICAL", spacing: vertSpacing,
+      dimensionA: VERT_BOT_LEG, dimensionB: vertClear - OUTER_SEATING, dimensionC: VERT_TOP_LEG,
+      notes: "Cranked — bottom leg anchored into base slab",
+    });
+  } else {
+    b.add({
+      barType: "main", diameter: vertDia, quantity: innerVertQty,
+      shapeCode: "00", zone: "WALL INNER VERTICAL", spacing: vertSpacing,
+      dimensionA: vertClear,
+    });
+    b.add({
+      barType: "main", diameter: vertDia, quantity: outerVertQty,
+      shapeCode: "00", zone: "WALL OUTER VERTICAL", spacing: vertSpacing,
+      dimensionA: vertClear,
+    });
+  }
 
   // ── Wall: inner & outer circular rings/links ───────────────────────────────
-  const ringCount = Math.max(2, Math.ceil(H / ringSpacing) + 1);
-  const innerRing = b.add({
+  // One ring level per spacing up the wall height above the base slab
+  // (H − baseThickness) / ringSpacing — e.g. 1800/150 = 12 rings per face.
+  const wallH = H - BT;
+  const ringCount = Math.max(2, Math.round(wallH / ringSpacing));
+  b.add({
     barType: "circular", diameter: ringDia, quantity: ringCount, shapeCode: "60",
     zone: "WALL INNER RING", spacing: ringSpacing, dimensionA: Math.round(innerRingDia),
     notes: `Lap ${lapLength(ringDia)}mm`,
   });
-  const outerRing = b.add({
+  b.add({
     barType: "circular", diameter: ringDia, quantity: ringCount, shapeCode: "60",
     zone: "WALL OUTER RING", spacing: ringSpacing, dimensionA: Math.round(outerRingDia),
     notes: `Lap ${lapLength(ringDia)}mm`,
@@ -554,9 +580,7 @@ function suggestCircularChamber(
   // ── Openings (pipe penetrations) + shear-nib blocks ────────────────────────
   const openings = getOpenings(dims);
   addShearNib(b, cover, nibDia, openings);
-  addOpenings(b, openings, vertDia, {
-    ring: [innerRing, outerRing], ringSpacing,
-  });
+  addOpenings(b, openings, vertDia);
 
   // ── Lifting ────────────────────────────────────────────────────────────────
   addLifting(b, cover, Math.max(OD, H), H);
@@ -608,9 +632,7 @@ function suggestBoxChamber(
   // ── Openings + shear-nib blocks ───────────────────────────────────────────
   const openings = getOpenings(dims);
   addShearNib(b, cover, n(dims.nibBarDia, 12), openings);
-  addOpenings(b, openings, mainDia, {
-    ring: [], ringSpacing: sp,
-  });
+  addOpenings(b, openings, mainDia);
 
   // ── Lifting ────────────────────────────────────────────────────────────────
   addLifting(b, cover, Math.max(OW, OH, L), OH);

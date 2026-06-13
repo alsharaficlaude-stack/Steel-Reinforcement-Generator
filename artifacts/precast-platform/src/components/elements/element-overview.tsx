@@ -1402,12 +1402,30 @@ export default function ElementOverview({ element }: Props) {
             <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               {Object.entries(dims)
                 .filter(([, v]) => v != null && v !== "")
-                .map(([k, v]) => (
-                  <div key={k}>
-                    <dt className="text-muted-foreground text-xs capitalize">{k.replace(/([A-Z])/g, " $1").trim()}</dt>
-                    <dd className="font-medium text-sm">{String(v)}{typeof v === "number" ? " mm" : ""}</dd>
-                  </div>
-                ))}
+                .map(([k, v]) => {
+                  // Render the per-opening array as a readable summary rather than
+                  // "[object Object]"; e.g. "2 × (Ø600 @0°, Ø720 @180°)".
+                  let display: string;
+                  if (Array.isArray(v)) {
+                    const items = (v as Array<Record<string, unknown>>)
+                      .filter((o) => Number(o?.diameter) > 0)
+                      .map((o, i) => {
+                        const ang = o.angle === undefined || o.angle === null || o.angle === ""
+                          ? "auto" : `${Number(o.angle)}°`;
+                        return `Ø${Number(o.diameter)} @${ang}`;
+                      });
+                    if (items.length === 0) return null;
+                    display = `${items.length} × (${items.join(", ")})`;
+                  } else {
+                    display = `${String(v)}${typeof v === "number" ? " mm" : ""}`;
+                  }
+                  return (
+                    <div key={k}>
+                      <dt className="text-muted-foreground text-xs capitalize">{k.replace(/([A-Z])/g, " $1").trim()}</dt>
+                      <dd className="font-medium text-sm">{display}</dd>
+                    </div>
+                  );
+                })}
             </dl>
           </CardContent>
         </Card>

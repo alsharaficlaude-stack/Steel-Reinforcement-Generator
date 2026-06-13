@@ -28,7 +28,7 @@ const formSchema = z.object({
   clientName: z.string().optional(),
   location: z.string().optional(),
   description: z.string().optional(),
-  concreteStandard: z.enum(["BS8666", "ACI318", "Eurocode2"]),
+  concreteStandard: z.enum(["BS8666", "ACI318", "Eurocode2", "SHOP"]),
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -188,6 +188,7 @@ export default function ProjectNew() {
                           <SelectItem value="BS8666">BS 8666 (British Standard)</SelectItem>
                           <SelectItem value="ACI318">ACI 318 (American Concrete Institute)</SelectItem>
                           <SelectItem value="Eurocode2">Eurocode 2</SelectItem>
+                          <SelectItem value="SHOP">Shop rule (match current/Baniyas sheets)</SelectItem>
                         </SelectContent>
                       </Select>
                       <FormDescription className="text-xs">
