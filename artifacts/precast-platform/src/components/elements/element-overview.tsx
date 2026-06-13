@@ -326,11 +326,22 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
   // Per-opening voids placed around the chamber, each at its own diameter,
   // elevation and shear-nib size (falls back to the legacy single-diameter model).
   const openings = getOpenings(dims).slice(0, 8).map((o, i, arr) => {
-    const ang = (i / Math.max(arr.length, 1)) * Math.PI * 2 + Math.PI / 6;
+    // Per-opening plan bearing (degrees); falls back to even spacing when unset.
+    const deg = o.angle ?? (360 * i) / Math.max(arr.length, 1);
+    const ang = (deg * Math.PI) / 180;
     const r = (o.diameter * sc) / 2;
     const elev = o.elevation * sc;
     const y = elev > 0 ? Math.min(-H / 2 + elev, H / 2 - r) : 0;
-    return { ang, r, y, nibW: o.nibWidth * sc, nibH: o.nibHeight * sc };
+    const nibW = o.nibWidth * sc;
+    const nibH = o.nibHeight * sc;
+    // The nib block rests on the base: keep its full height but clamp it within
+    // the element. Apply the ceiling clamp first and the floor clamp last so a
+    // block taller than the element still seats its bottom on the base bottom.
+    const half = nibH / 2;
+    let nibY = y;
+    if (nibY + half > H / 2) nibY = H / 2 - half;
+    if (nibY - half < -H / 2) nibY = -H / 2 + half;
+    return { ang, r, y, nibY, nibW, nibH };
   });
 
   const hasLifting = bars.some(b => (b.zone ?? "").startsWith("LIFTING"));
@@ -378,7 +389,7 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
               </mesh>
               {o.nibW > 0 && o.nibH > 0 && o.r > 0 && (
                 <mesh
-                  position={[(innerR + wallT) * Math.cos(o.ang), o.y, (innerR + wallT) * Math.sin(o.ang)]}
+                  position={[(innerR + wallT) * Math.cos(o.ang), o.nibY, (innerR + wallT) * Math.sin(o.ang)]}
                   rotation={[0, Math.PI / 2 - o.ang, 0]}
                 >
                   <boxGeometry args={[o.nibW, o.nibH, wallT * 2]} />
@@ -446,7 +457,7 @@ function ChamberModel({ dims, bars, sc, vis, type }: { dims: Dims; bars: Bar[]; 
         o.nibW > 0 && o.nibH > 0 && o.r > 0 ? (
           <mesh
             key={`nib${i}`}
-            position={[(innerR + wallT) * Math.cos(o.ang), o.y, (innerR + wallT) * Math.sin(o.ang)]}
+            position={[(innerR + wallT) * Math.cos(o.ang), o.nibY, (innerR + wallT) * Math.sin(o.ang)]}
             rotation={[0, Math.PI / 2 - o.ang, 0]}
           >
             <boxGeometry args={[o.nibW * 0.9, o.nibH * 0.9, wallT * 2 * 0.9]} />

@@ -296,7 +296,9 @@ function buildCircular(
   const openings = getOpenings(dims);
   if (openings.length > 0) {
     openings.forEach((o, i) => {
-      const a = (2 * Math.PI * i) / openings.length;
+      // Per-opening plan bearing (degrees); falls back to even spacing when unset.
+      const deg = o.angle ?? (360 * i) / openings.length;
+      const a = (deg * Math.PI) / 180;
       const cx = rb * Math.cos(a);
       const cy = rb * Math.sin(a);
       if (o.nibWidth > 0 && o.nibHeight > 0) {
@@ -383,11 +385,13 @@ function buildCircular(
       if (o.nibWidth <= 0 || o.nibHeight <= 0) continue;
       const oy = base + (o.elevation > 0 ? Math.min(o.elevation, H) : H * 0.5);
       // Block height (vertical) = nibHeight; spans the wall and projects one wall
-      // thickness out past each face (radial depth = 2·wall).
+      // thickness out past each face (radial depth = 2·wall). The block rests on
+      // the base: clamp its bottom to floor level (0) so it never clips below.
       const ch = o.nibHeight;
       const d = wall * 2;
-      sec.push(rect(leftOuter - wall, oy - ch / 2, d, ch, "CONCRETE"));
-      sec.push(rect(rightOuter - wall, oy - ch / 2, d, ch, "CONCRETE"));
+      const nibBottom = Math.max(0, Math.min(oy - ch / 2, totalH - ch));
+      sec.push(rect(leftOuter - wall, nibBottom, d, ch, "CONCRETE"));
+      sec.push(rect(rightOuter - wall, nibBottom, d, ch, "CONCRETE"));
     }
     sec.push(text(0, base + H * 0.5, `SHEAR NIB BLOCK`, OD * 0.05));
   }
@@ -432,8 +436,10 @@ function buildCircular(
     const x = openings.length === 1 ? 0 : -ro + (OD * (i + 1)) / (openings.length + 1);
     const oy = base + (o.elevation > 0 ? Math.min(o.elevation, H) : H * 0.5);
     if (o.nibWidth > 0 && o.nibHeight > 0) {
-      // Block face on the external face = nibWidth (wide) × nibHeight (tall).
-      elev.push(rect(x - o.nibWidth / 2, oy - o.nibHeight / 2, o.nibWidth, o.nibHeight, "CONCRETE", true));
+      // Block face on the external face = nibWidth (wide) × nibHeight (tall);
+      // bottom clamped to floor level (0) so the block rests on the base.
+      const nibBottom = Math.max(0, Math.min(oy - o.nibHeight / 2, totalH - o.nibHeight));
+      elev.push(rect(x - o.nibWidth / 2, nibBottom, o.nibWidth, o.nibHeight, "CONCRETE", true));
     }
     elev.push(circle(x, oy, o.diameter / 2, "VOID", true));
   });

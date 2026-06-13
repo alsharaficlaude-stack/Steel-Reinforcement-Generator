@@ -211,6 +211,8 @@ function n(v: unknown, fallback = 0): number {
 export interface Opening {
   diameter: number;
   elevation: number;
+  /** Plan bearing around the chamber (degrees); undefined = auto even spacing. */
+  angle?: number;
   nibWidth: number;
   nibHeight: number;
 }
@@ -231,6 +233,11 @@ export function getOpenings(dims: Record<string, unknown>): Opening[] {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(0, n) : fb;
   };
+  const numOrUndef = (v: unknown): number | undefined => {
+    if (v === undefined || v === null || v === "") return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
   const raw = (dims as { openings?: unknown }).openings;
   if (Array.isArray(raw) && raw.length > 0) {
     const list = raw
@@ -239,6 +246,7 @@ export function getOpenings(dims: Record<string, unknown>): Opening[] {
         return {
           diameter: Number(obj.diameter) || 0,
           elevation: Number(obj.elevation) || 0,
+          angle: numOrUndef(obj.angle),
           nibWidth: pickNib(obj.nibWidth, fbW),
           nibHeight: pickNib(obj.nibHeight, fbH),
         };
@@ -410,20 +418,19 @@ function suggestCircularChamber(
   const outerRingDia = OD - 2 * cover - ringDia;
 
   // ── Wall: inner & outer vertical bars ──────────────────────────────────────
-  const vertLen = Math.round(H - 2 * cover + (opts.base ? anchorageLength(vertDia) : 0));
-  const innerVert = b.add({
+  // Straight bars spanning the wall height less top & bottom cover (H − 2·cover).
+  const vertLen = Math.round(H - 2 * cover);
+  b.add({
     barType: "main", diameter: vertDia,
     quantity: barsAround(innerMeanDia, vertSpacing, MIN_VERTICAL_BARS),
-    shapeCode: opts.base ? "11" : "00", zone: "WALL INNER VERTICAL", spacing: vertSpacing,
-    dimensionA: vertLen, dimensionB: opts.base ? Math.round(anchorageLength(vertDia)) : undefined,
-    notes: opts.base ? "Anchored into base" : undefined,
+    shapeCode: "00", zone: "WALL INNER VERTICAL", spacing: vertSpacing,
+    dimensionA: vertLen,
   });
-  const outerVert = b.add({
+  b.add({
     barType: "main", diameter: vertDia,
     quantity: barsAround(outerMeanDia, vertSpacing, MIN_VERTICAL_BARS),
-    shapeCode: opts.base ? "11" : "00", zone: "WALL OUTER VERTICAL", spacing: vertSpacing,
-    dimensionA: vertLen, dimensionB: opts.base ? Math.round(anchorageLength(vertDia)) : undefined,
-    notes: opts.base ? "Anchored into base" : undefined,
+    shapeCode: "00", zone: "WALL OUTER VERTICAL", spacing: vertSpacing,
+    dimensionA: vertLen,
   });
 
   // ── Wall: inner & outer circular rings/links ───────────────────────────────

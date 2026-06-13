@@ -4,11 +4,16 @@ description: How pipe penetrations (openings) and shear nibs must be modeled con
 ---
 
 # Per-opening data model
-Openings are a list of `{ diameter, elevation, nibWidth, nibHeight }` (free-form dimensions, additionalProperties — no OpenAPI/codegen change). A `getOpenings(dims)` normalizer is duplicated in two places and MUST stay in sync:
+Openings are a list of `{ diameter, elevation, angle?, nibWidth, nibHeight }` (free-form dimensions, additionalProperties — no OpenAPI/codegen change). A `getOpenings(dims)` normalizer is duplicated in two places and MUST stay in sync:
 - frontend: `artifacts/precast-platform/src/lib/openings.ts`
 - api-server: `artifacts/api-server/src/utils/engineering.ts` (also re-imported by `routes/elements.ts`)
 
 It prefers `openings[]` when any row has a valid diameter; otherwise it falls back to legacy scalar `openingCount`/`openingDiameter`/`openingElevation`.
+
+## Per-opening plan angle (bearing)
+`angle` is an OPTIONAL plan bearing in DEGREES around the chamber (each pipe placed independently — the angle BETWEEN pipes is derived). Parsed via `numOrUndef` (blank/null/""/non-finite → `undefined`, in both getOpenings copies). Consumers convert `o.angle ?? (360*i/count)` then `*π/180`; `undefined` = legacy even spacing. Used by the 3D viewer (`element-overview.tsx`) and drawing PLAN (`geometry.ts buildCircular`); api-server carries the field for parity but doesn't use it for steel.
+**Why:** engineers need to place pipes at specific bearings; the system used to hard-assume even distribution.
+**How to apply:** the form (`generic-element-form.tsx`) zod field MUST `z.preprocess(v => v===""||v===null ? undefined : v, …optional())` — plain `z.coerce.number().optional()` coerces a cleared input to `0`, which is a VALID 0° bearing and would silently override auto-spacing. `0` is honored as a real bearing; only `undefined` means auto.
 
 **Why:** backward compatibility — old elements only have the scalar fields.
 **How to apply:** when migrating legacy → `openings[]` in the form (`generic-element-form.tsx` useFieldArray sync effect), seed BOTH diameter AND elevation (and nib dims) from the legacy scalars, or a normal edit/save silently collapses elevation to 0.
@@ -28,6 +33,12 @@ Render/compute only when `dia>0 && nibWidth>0 && nibHeight>0`.
 **Why:** the OLD convention treated `nibHeight` as a per-side margin (`face = dia + 2*nibHeight`) and `nibWidth` as projection depth. Engineers enter nibWidth/nibHeight as the literal overall block W×H, so a Ø700 nib with nibHeight 2200 rendered 5100mm tall — taller than a 2300mm manhole — and the dev ring came out at Ø5100. Do NOT reintroduce `dia + 2*nibHeight` anywhere.
 
 Identical nibs are grouped by `(diameter|nibWidth|nibHeight)` so the schedule/geometry stay compact; quantities scale by group count.
+
+## Nib rests on the base floor (position clamp, NOT size change)
+The block is centered on the pipe elevation, but its BOTTOM must never drop below the base bottom (a nib at low elevation with a tall nibHeight used to clip through the floor). Fix clamps the rendered VERTICAL POSITION only and PRESERVES nibHeight, so steel/volume/validation (which use the W×H size, not absolute Y) stay UNCHANGED — only the two visual surfaces move:
+- 3D (`element-overview.tsx`): compute `nibY` separate from the pipe `y`; apply ceiling clamp first, FLOOR clamp last (`if top>H/2 → H/2-half; if bottom<-H/2 → -H/2+half`) so a block taller than the element still seats its bottom on the floor. The pipe void/trimmer steel stay at `o.y`; only the two nib meshes use `o.nibY`.
+- drawing (`geometry.ts` section + elevation): `nibBottom = Math.max(0, Math.min(oy - nibH/2, totalH - nibH))` — the outer `Math.max(0,…)` makes floor win when nibH>totalH.
+**Why:** "bottom of shear nib must align with bottom of base"; shrinking the block instead would desync size across the 5 surfaces.
 
 This block must be expressed identically across ALL five surfaces:
 1. 3D viewer (`element-overview.tsx`) — boxGeometry block per opening (Circular/Box/Headwall); steel = same block *0.9 wireframe.

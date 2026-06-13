@@ -1,9 +1,11 @@
 export interface Opening {
   diameter: number;
   elevation: number;
-  /** Shear-nib projection out from the wall face (mm); 0 = no nib. */
+  /** Plan bearing around the chamber (degrees); undefined = auto even spacing. */
+  angle?: number;
+  /** Overall shear-nib block width in the wall plane (mm); 0 = no nib. */
   nibWidth: number;
-  /** Concrete margin around the pipe on each side (mm); 0 = no nib. */
+  /** Overall shear-nib block height in the wall plane (mm); 0 = no nib. */
   nibHeight: number;
 }
 
@@ -25,6 +27,11 @@ export function getOpenings(dims: Record<string, unknown>): Opening[] {
     const n = Number(v);
     return Number.isFinite(n) ? Math.max(0, n) : fb;
   };
+  const numOrUndef = (v: unknown): number | undefined => {
+    if (v === undefined || v === null || v === "") return undefined;
+    const n = Number(v);
+    return Number.isFinite(n) ? n : undefined;
+  };
   const raw = (dims as { openings?: unknown }).openings;
   if (Array.isArray(raw) && raw.length > 0) {
     const list = raw
@@ -33,6 +40,7 @@ export function getOpenings(dims: Record<string, unknown>): Opening[] {
         return {
           diameter: Number(obj.diameter) || 0,
           elevation: Number(obj.elevation) || 0,
+          angle: numOrUndef(obj.angle),
           nibWidth: pickNib(obj.nibWidth, fbW),
           nibHeight: pickNib(obj.nibHeight, fbH),
         };

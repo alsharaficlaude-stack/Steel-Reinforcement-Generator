@@ -34,6 +34,10 @@ export const geometrySchema = z.object({
         z.object({
           diameter: z.coerce.number().min(0, "Cannot be negative").optional(),
           elevation: z.coerce.number().min(0, "Cannot be negative").optional(),
+          angle: z.preprocess(
+            (v) => (v === "" || v === null ? undefined : v),
+            z.coerce.number().min(0, "Cannot be negative").max(360, "0–360°").optional(),
+          ),
           nibWidth: z.coerce.number().min(0, "Cannot be negative").optional(),
           nibHeight: z.coerce.number().min(0, "Cannot be negative").optional(),
         }),
@@ -206,10 +210,13 @@ export default function GenericElementForm({
         current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibWidth`) : legacyNibW;
       const lastNibH =
         current > 0 ? form.getValues(`dimensions.openings.${current - 1}.nibHeight`) : legacyNibH;
+      const lastAngle =
+        current > 0 ? form.getValues(`dimensions.openings.${current - 1}.angle`) : undefined;
       for (let i = current; i < target; i++) {
         openingFields.append({
           diameter: lastDia ?? undefined,
           elevation: lastElev ?? undefined,
+          angle: lastAngle ?? undefined,
           nibWidth: lastNibW ?? undefined,
           nibHeight: lastNibH ?? undefined,
         });
@@ -339,6 +346,20 @@ export default function GenericElementForm({
                         <FormControl>
                           <Input type="number" {...f} value={f.value ?? ""} />
                         </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name={`dimensions.openings.${i}.angle`}
+                    render={({ field: f }) => (
+                      <FormItem>
+                        <FormLabel>Plan Angle (°)</FormLabel>
+                        <FormControl>
+                          <Input type="number" {...f} value={f.value ?? ""} placeholder="auto" />
+                        </FormControl>
+                        <FormDescription>Bearing around the chamber; sets the angle between pipes. Blank = evenly spaced.</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
