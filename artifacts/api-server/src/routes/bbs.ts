@@ -1,12 +1,25 @@
 import { Router, type IRouter } from "express";
 import { eq } from "drizzle-orm";
-import { db, elementsTable, reinforcementTable } from "@workspace/db";
+import { db, elementsTable, reinforcementTable, projectsTable, settingsTable } from "@workspace/db";
 import { GetBBSParams, GenerateBBSParams } from "@workspace/api-zod";
-import { calcBar as calcBarBS8666, STEEL_UNIT_WEIGHT } from "../utils/engineering.js";
+import { calcBar as calcBarStd, getStandard, STEEL_UNIT_WEIGHT } from "../utils/engineering.js";
 
 const router: IRouter = Router();
 
-function calcBar(bar: typeof reinforcementTable.$inferSelect) {
+/**
+ * Resolve the detailing standard for an element: prefer its project's
+ * `concreteStandard`, then the global default in settings, then BS8666.
+ */
+async function resolveStandard(element: typeof elementsTable.$inferSelect): Promise<string> {
+  if (element.projectId != null) {
+    const [project] = await db.select().from(projectsTable).where(eq(projectsTable.id, element.projectId));
+    if (project?.concreteStandard) return project.concreteStandard;
+  }
+  const [s] = await db.select().from(settingsTable).limit(1);
+  return s?.defaultStandard ?? "BS8666";
+}
+
+function calcBar(bar: typeof reinforcementTable.$inferSelect, standardKey: string) {
   const A = bar.dimensionA ?? 0;
   const B = bar.dimensionB ?? 0;
   const C = bar.dimensionC ?? 0;
@@ -16,7 +29,7 @@ function calcBar(bar: typeof reinforcementTable.$inferSelect) {
 
   // Recompute per BS8666 from dimensions; fall back to any stored cut length
   // (e.g. a manually entered value) when dimensions are unavailable.
-  const calc = calcBarBS8666({
+  const calc = calcBarStd({
     diameter: d,
     quantity: qty,
     shapeCode: bar.shapeCode,
@@ -24,7 +37,7 @@ function calcBar(bar: typeof reinforcementTable.$inferSelect) {
     dimensionB: B,
     dimensionC: C,
     dimensionD: D,
-  });
+  }, standardKey);
 
   const dims = { dimensionA: A || null, dimensionB: B || null, dimensionC: C || null, dimensionD: D || null };
 
@@ -58,13 +71,13 @@ function calcBar(bar: typeof reinforcementTable.$inferSelect) {
   };
 }
 
-function buildBBS(element: typeof elementsTable.$inferSelect, bars: typeof reinforcementTable.$inferSelect[]) {
+function buildBBS(element: typeof elementsTable.$inferSelect, bars: typeof reinforcementTable.$inferSelect[], standardKey: string) {
   const steelByDiameterMap = new Map<number, { totalLength: number; totalWeight: number; barCount: number }>();
   let totalWeight = 0;
   let totalLength = 0;
 
   const rows = bars.map((bar) => {
-    const calcs = calcBar(bar);
+    const calcs = calcBar(bar, standardKey);
     totalWeight += calcs.totalWeight;
     totalLength += calcs.totalLength;
 
@@ -99,7 +112,7 @@ function buildBBS(element: typeof elementsTable.$inferSelect, bars: typeof reinf
   return {
     elementId: element.id,
     elementName: element.name,
-    standard: "BS8666",
+    standard: getStandard(standardKey).key,
     rows,
     summary: {
       totalWeight: Number(totalWeight.toFixed(2)),
@@ -127,7 +140,8 @@ router.get("/elements/:elementId/bbs", async (req, res): Promise<void> => {
     return;
   }
   const bars = await db.select().from(reinforcementTable).where(eq(reinforcementTable.elementId, element.id)).orderBy(reinforcementTable.barMark);
-  res.json(buildBBS(element, bars));
+  const standardKey = await resolveStandard(element);
+  res.json(buildBBS(element, bars, standardKey));
 });
 
 router.post("/elements/:elementId/bbs/generate", async (req, res): Promise<void> => {
@@ -142,7 +156,8 @@ router.post("/elements/:elementId/bbs/generate", async (req, res): Promise<void>
     return;
   }
   const bars = await db.select().from(reinforcementTable).where(eq(reinforcementTable.elementId, element.id)).orderBy(reinforcementTable.barMark);
-  res.json(buildBBS(element, bars));
+  const standardKey = await resolveStandard(element);
+  res.json(buildBBS(element, bars, standardKey));
 });
 
 export default router;

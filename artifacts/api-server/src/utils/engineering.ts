@@ -109,7 +109,92 @@ const BENDS_BY_CODE: Record<string, number> = {
   "31": 3, "32": 3, "34": 3, "35": 3, "36": 3, "38": 3,
 };
 
-export function calcBar(data: BarCalcInput) {
+// ─── Pluggable bending standards ─────────────────────────────────────────────
+// The geometry that turns shape dimensions into a fabricable bar differs by
+// detailing standard. A `StandardSpec` supplies the four things that vary —
+// bend allowance, end-hook length, lap length and the scheduling increment — so
+// `calcBar` produces correct numbers for British, American or a calibrated
+// fabricator rule from the same shape definitions.
+export type StandardKey = "BS8666" | "ACI318" | "SHOP";
+
+export interface StandardSpec {
+  key: StandardKey;
+  label: string;
+  /** Length "lost" per bend of the given angle, in mm. */
+  bendAllowance(angleDeg: number, diameter: number): number;
+  /** End-hook straight projection for closed links/stirrups, in mm. */
+  hookLength(diameter: number): number;
+  /** Lap/splice length for spliced bars (e.g. circular rings), in mm. */
+  lapLength(diameter: number): number;
+  /** Cut-length scheduling increment in mm; 1 = no rounding. */
+  scheduleIncrement: number;
+}
+
+// BS8666:2020 — the platform's original behaviour (numbers unchanged).
+const BS8666_SPEC: StandardSpec = {
+  key: "BS8666",
+  label: "BS 8666:2020 (British)",
+  bendAllowance: (angleDeg, d) => bendAllowance(angleDeg, d),
+  hookLength: (d) => linkHookLength(d),
+  lapLength: (d) => lapLength(d),
+  scheduleIncrement: 25,
+};
+
+// ACI 318 / ACI 315 (American). Standard bend diameters are 6·d_b inside (#3–#8,
+// ≤25 mm) and 8·d_b for larger bars → former radius to the centre line of
+// 3·d_b + d_b/2 (resp. 4·d_b + d_b/2). Stirrup/tie hooks project the greater of
+// 6·d_b or 75 mm; tension laps are taken at 40·d_b (a Grade-60 Class-B
+// simplification). Cut lengths are still scheduled to the 25 mm increment.
+function aciBendRadius(d: number): number {
+  const insideDia = (d <= 25 ? 6 : 8) * d;
+  return insideDia / 2 + d / 2; // to the bar centre line
+}
+const ACI318_SPEC: StandardSpec = {
+  key: "ACI318",
+  label: "ACI 318 / ACI 315 (American)",
+  bendAllowance: (angleDeg, d) => {
+    if (angleDeg <= 0) return 0;
+    const r = aciBendRadius(d);
+    const t = (angleDeg * Math.PI) / 180;
+    const ded = 2 * (r + d) * Math.tan(t / 2) - (r + d / 2) * t;
+    return Math.max(0, ded);
+  },
+  hookLength: (d) => Math.max(6 * d, 75),
+  lapLength: (d) => 40 * d,
+  scheduleIncrement: 25,
+};
+
+// Calibrated fabricator ("shop") rule — reproduces existing Baniyas schedules:
+// a flat 25 mm deduction per 90° bend regardless of bar size, 40·d ring laps,
+// and NO scheduling round (their printed cut lengths are exact, e.g. 3096 mm).
+const SHOP_SPEC: StandardSpec = {
+  key: "SHOP",
+  label: "Shop rule (match current sheets)",
+  bendAllowance: (angleDeg, _d) => Math.max(0, 25 * (angleDeg / 90)),
+  hookLength: (d) => Math.max(5 * d, 75),
+  lapLength: (d) => 40 * d,
+  scheduleIncrement: 1,
+};
+
+const STANDARDS: Record<StandardKey, StandardSpec> = {
+  BS8666: BS8666_SPEC,
+  ACI318: ACI318_SPEC,
+  SHOP: SHOP_SPEC,
+};
+
+/**
+ * Resolve a stored standard value (e.g. `project.concreteStandard`,
+ * `settings.defaultStandard`) to a `StandardSpec`. Tolerant of formatting and
+ * unknown values — defaults to BS8666, the platform's historical behaviour.
+ */
+export function getStandard(key?: string | null): StandardSpec {
+  const norm = String(key ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (norm.includes("ACI")) return ACI318_SPEC;
+  if (norm.includes("SHOP") || norm.includes("BANIYAS")) return SHOP_SPEC;
+  return BS8666_SPEC;
+}
+
+export function calcBar(data: BarCalcInput, standardKey?: string | null) {
   const { diameter, quantity, shapeCode } = data;
   const A = data.dimensionA ?? 0;
   const B = data.dimensionB ?? 0;
@@ -118,8 +203,8 @@ export function calcBar(data: BarCalcInput) {
 
   const code = String(shapeCode).padStart(2, "0");
 
-  const r = minScheduleRadius(diameter);
-  const bend = bendAllowance(90, diameter, r); // 0.5r + d per 90° bend
+  const spec = getStandard(standardKey);
+  const bend = spec.bendAllowance(90, diameter); // per 90° bend, per standard
   const sum = A + B + C + D;
 
   // Precise centre-line cut length per BS8666:2020 Table 3. Each branch applies
@@ -135,10 +220,10 @@ export function calcBar(data: BarCalcInput) {
   } else if (code === "33" || code === "51") {
     // Closed rectangular link / stirrup: the four sides give three corner bends
     // plus two 135° anchorage hooks at the free ends.
-    cutLength = 2 * (A + B) + 2 * linkHookLength(diameter) - 3 * bend;
+    cutLength = 2 * (A + B) + 2 * spec.hookLength(diameter) - 3 * bend;
   } else if (code === "60") {
     // Closed circular ring (A = mean diameter): one full turn + a lap to close.
-    cutLength = Math.PI * A + lapLength(diameter);
+    cutLength = Math.PI * A + spec.lapLength(diameter);
   } else if (["67", "75", "76", "77"].includes(code)) {
     // Helix / spiral — scheduled length of one continuous turn (no per-turn lap).
     cutLength = Math.PI * A;
@@ -156,9 +241,9 @@ export function calcBar(data: BarCalcInput) {
   // Guard against pathological inputs (e.g. missing dims) producing ≤ 0.
   if (!(cutLength > 0)) cutLength = Math.max(A, sum, 0);
 
-  // Schedule the cut length to the BS8666 25 mm increment for fabrication, but
+  // Schedule the cut length to the standard's increment for fabrication, but
   // keep the precise centre-line length for length/weight totals.
-  const scheduled = roundCutLength(cutLength);
+  const scheduled = roundCutLength(cutLength, spec.scheduleIncrement);
   const unitWeight = STEEL_UNIT_WEIGHT[diameter] ?? (diameter ** 2 * 0.00617);
   const totalLengthM = (cutLength / 1000) * quantity;
   const totalWeight = totalLengthM * unitWeight;
